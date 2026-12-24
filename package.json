@@ -1,0 +1,39 @@
+{
+  "name": "kotoemo",
+  "version": "0.1.0",
+  "description": "言葉やイメージから絵文字を探してコピーする、Windows 用の常駐ツール",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env scripts/with-target.mjs tauri dev",
+    "data:emoji": "node scripts/data/build-emoji.mjs",
+    "data:describe": "node --env-file=.env scripts/data/describe.mjs",
+    "data:colors": "node --env-file=.env scripts/data/colors.mjs",
+    "data:embed": "node --env-file=.env scripts/data/embed.mjs",
+    "data:eval": "node --env-file=.env scripts/with-target.mjs cargo run --quiet --release --manifest-path src-tauri/Cargo.toml -p kotoemo-core --example eval",
+    "dev:ui": "vite",
+    "build:ui": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "biome check src tests scripts/data scripts/ui-check.mjs scripts/page-actions.mjs scripts/app-check.mjs scripts/release.mjs vite.config.ts",
+    "test": "vitest run",
+    "tauri": "node scripts/with-target.mjs tauri",
+    "test:rust": "node scripts/with-target.mjs cargo test --manifest-path src-tauri/Cargo.toml --workspace",
+    "clippy": "node scripts/with-target.mjs cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings",
+    "fmt": "cargo fmt --manifest-path src-tauri/Cargo.toml --all",
+    "fmt:check": "cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check",
+    "check:ui": "node scripts/ui-check.mjs",
+    "check:app": "node --env-file-if-exists=.env scripts/app-check.mjs",
+    "release": "node scripts/release.mjs",
+    "check": "npm run typecheck && npm run lint && npm test && npm run fmt:check && npm run clippy && npm run test:rust"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^26.6.12",
+    "country-flag-emoji-polyfill": "^0.1.10",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

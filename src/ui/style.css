@@ -1,0 +1,445 @@
+/* 値は DESIGN.md で決めたものだけを使う */
+@font-face {
+  font-family: "Twemoji Country Flags";
+  src: url("country-flag-emoji-polyfill/dist/TwemojiCountryFlags.woff2") format("woff2");
+  unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #f7f7f5;
+  --panel: #ffffff;
+  --fg: #1d1d1b;
+  --muted: #5f5f5a;
+  --line: #d6d6d1;
+  --hover: #e6e6e1;
+  --accent: #0a6070;
+  --error: #a4262c;
+  --font-emoji: "Twemoji Country Flags", "Segoe UI Emoji", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1f1f1e;
+    --panel: #2a2a28;
+    --fg: #ececea;
+    --muted: #a9a9a3;
+    --line: #45453f;
+    --hover: #3a3a36;
+    --accent: #6cc5d4;
+    --error: #ff9a9a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    14px / 1.5 "Segoe UI Variable Text",
+    "Segoe UI",
+    "Yu Gothic UI",
+    "Meiryo UI",
+    sans-serif;
+}
+
+.app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 16px;
+}
+
+h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+button,
+input {
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+button:disabled {
+  color: var(--muted);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.emoji,
+.cell {
+  font-family: var(--font-emoji);
+}
+
+/* 検索欄 */
+.search-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 12px 8px;
+}
+
+.search-field {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+.search-field:focus-within {
+  border-color: var(--accent);
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 16px;
+  user-select: text;
+}
+
+.search-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* カテゴリー */
+.section-bar {
+  display: flex;
+  gap: 4px;
+  padding: 0 12px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.section-bar button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  font-size: 16px;
+}
+
+/* 一覧 */
+.grid-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 12px 12px;
+  overflow: hidden scroll;
+  outline: 0;
+}
+
+.section {
+  content-visibility: auto;
+}
+
+.section h2 {
+  height: 32px;
+  color: var(--muted);
+  line-height: 32px;
+}
+
+.cells {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), 1fr);
+}
+
+.cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--cell);
+  border: 2px solid transparent;
+  border-radius: 4px;
+  overflow: hidden;
+  font-size: var(--emoji);
+  line-height: 1;
+}
+
+.cell[aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+
+.cell[data-more][aria-selected="true"]::after {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  border: 4px solid transparent;
+  border-right-color: var(--accent);
+  border-bottom-color: var(--accent);
+  content: "";
+}
+
+.empty {
+  padding: 16px 12px;
+  color: var(--muted);
+}
+
+/* 重ねて出すもの */
+.menu {
+  position: absolute;
+  z-index: 1;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow-y: auto;
+  background: var(--panel);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 24%);
+}
+
+.history {
+  top: 56px;
+  right: 52px;
+  left: 12px;
+  max-height: calc(100% - 100px);
+  padding: 4px;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  padding-left: 12px;
+  border-radius: 4px;
+}
+
+.history-row[aria-selected="true"],
+.history-row:hover {
+  background: var(--hover);
+}
+
+.history-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.variants {
+  --cell: 48px;
+  --emoji: 32px;
+
+  width: 320px;
+  max-height: 60%;
+  padding: 8px;
+}
+
+.menu-title {
+  padding: 0 4px 4px;
+  color: var(--muted);
+}
+
+/* 設定と、初回の案内 */
+.panel {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.panel-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow-y: auto;
+}
+
+.panel-body h2:not(:first-child) {
+  margin-top: 12px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.label {
+  min-width: 120px;
+}
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+input[type="password"] {
+  flex: 1;
+  min-width: 200px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+.shortcut[data-capturing="true"] {
+  border-color: var(--accent);
+}
+
+.tones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.tones label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.tones .emoji {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.message[data-kind="error"],
+.status-bar[data-kind="error"] {
+  color: var(--error);
+}
+
+.link {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--panel);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--accent);
+  text-decoration: underline;
+}
+
+.version {
+  margin-top: 12px;
+  user-select: text;
+}
+
+/* ステータスバー */
+.status-bar {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

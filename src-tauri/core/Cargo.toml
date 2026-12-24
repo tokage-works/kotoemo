@@ -1,0 +1,20 @@
+[package]
+name = "kotoemo-core"
+description = "絵文字の検索と保存。Tauri に依存しない"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+unicode-normalization = "0.1"
+base64 = "0.22"
+# TLS は Windows の Schannel を使う（証明書も Windows のものを見る）
+ureq = { version = "3", default-features = false, features = ["native-tls", "json"] }
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,174 @@
+import { button, el, icon, setText } from "./dom";
+
+export interface Message {
+  kind: "info" | "error";
+  text: string;
+}
+
+export interface SettingsPanelProps {
+  open: boolean;
+  disabled: boolean;
+  shortcut: string;
+  capturing: boolean;
+  autostart: boolean;
+  alwaysOnTop: boolean;
+  insert: boolean;
+  tones: { id: string; name: string; sample: string; checked: boolean }[];
+  keyText: string;
+  keyBusy: boolean;
+  canRemoveKey: boolean;
+  canTestKey: boolean;
+  keyMessage: Message | null;
+  message: Message | null;
+  recordMessage: Message | null;
+  version: string;
+}
+
+export interface SettingsPanelEvents {
+  onClose(): void;
+  onCapture(): void;
+  onCaptureEnd(): void;
+  onAutostart(on: boolean): void;
+  onAlwaysOnTop(on: boolean): void;
+  onInsert(on: boolean): void;
+  onTone(id: string): void;
+  onKeySubmit(key: string): void;
+  onKeyRemove(): void;
+  onKeyTest(): void;
+  onKeyLink(): void;
+  onClearRecent(): void;
+  onClearHistory(): void;
+}
+
+export class SettingsPanel {
+  readonly el: HTMLElement;
+  private readonly close = button("設定を閉じる", { class: "icon-button" }, icon("back"));
+  private readonly shortcut = button("", { class: "shortcut" });
+  private readonly autostart = el("input", { type: "checkbox" });
+  private readonly onTop = el("input", { type: "checkbox" });
+  private readonly insert = el("input", { type: "checkbox" });
+  private readonly tones = el("div", {
+    class: "tones",
+    role: "radiogroup",
+    "aria-label": "いつもの肌の色",
+  });
+  private readonly keyState = el("p", { class: "note" });
+  private readonly keyInput = el("input", {
+    type: "password",
+    autocomplete: "off",
+    "aria-label": "Gemini の API キー",
+    placeholder: "キーを貼り付ける",
+  });
+  private readonly keySave = button("保存", { type: "submit" });
+  private readonly keyTest = button("接続を確かめる");
+  private readonly keyRemove = button("保存したキーを消す");
+  private readonly keyMessage = el("p", { class: "message", role: "status" });
+  private readonly message = el("p", { class: "message", role: "status" });
+  private readonly recordMessage = el("p", { class: "message", role: "status" });
+  private readonly version = el("p", { class: "note version" });
+  private open = false;
+
+  constructor(on: SettingsPanelEvents) {
+    const link = button("キーを作るページを開く", { class: "link" });
+    const clearRecent = button("最近使った絵文字を消す");
+    const clearHistory = button("検索履歴を消す");
+    const form = el("form", { class: "row" }, this.keyInput, this.keySave);
+    this.el = el(
+      "section",
+      { class: "panel", "aria-label": "設定", hidden: true },
+      el("header", { class: "panel-head" }, this.close, el("h1", {}, "設定")),
+      el(
+        "div",
+        { class: "panel-body" },
+        this.message,
+        el("h2", {}, "開き方"),
+        el("div", { class: "row" }, el("span", { class: "label" }, "ショートカット"), this.shortcut),
+        el("label", { class: "check" }, this.autostart, "Windows の起動時に立ち上げる"),
+        el("label", { class: "check" }, this.onTop, "常に手前に表示する"),
+        el("h2", {}, "選んだとき"),
+        el("label", { class: "check" }, this.insert, "カーソルのある所に入れる"),
+        el("p", { class: "note" }, "コピーした後、直前に使っていたアプリに Ctrl+V を送ります。"),
+        el("h2", {}, "いつもの肌の色"),
+        this.tones,
+        el("h2", {}, "意味検索（Gemini の API キー）"),
+        this.keyState,
+        form,
+        el("div", { class: "row" }, this.keyTest, this.keyRemove, link),
+        this.keyMessage,
+        el(
+          "p",
+          { class: "note" },
+          "検索欄に入れた言葉は Google に送られます。キーは Windows の資格情報マネージャーに保存します。",
+        ),
+        el("h2", {}, "記録"),
+        el("div", { class: "row" }, clearRecent, clearHistory),
+        this.recordMessage,
+        this.version,
+      ),
+    );
+    this.close.addEventListener("click", () => on.onClose());
+    this.shortcut.addEventListener("click", () => on.onCapture());
+    this.shortcut.addEventListener("blur", () => on.onCaptureEnd());
+    this.autostart.addEventListener("change", () => on.onAutostart(this.autostart.checked));
+    this.onTop.addEventListener("change", () => on.onAlwaysOnTop(this.onTop.checked));
+    this.insert.addEventListener("change", () => on.onInsert(this.insert.checked));
+    this.tones.addEventListener("change", (e) => on.onTone((e.target as HTMLInputElement).value));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      on.onKeySubmit(this.keyInput.value);
+      this.keyInput.value = "";
+    });
+    this.keyTest.addEventListener("click", () => on.onKeyTest());
+    this.keyRemove.addEventListener("click", () => on.onKeyRemove());
+    link.addEventListener("click", () => on.onKeyLink());
+    clearRecent.addEventListener("click", () => on.onClearRecent());
+    clearHistory.addEventListener("click", () => on.onClearHistory());
+  }
+
+  render(p: SettingsPanelProps) {
+    this.el.hidden = !p.open;
+    if (!p.open) {
+      this.keyInput.value = "";
+      this.open = false;
+      return;
+    }
+    setText(this.shortcut, p.capturing ? "使うキーを押す（Esc でやめる）" : p.shortcut);
+    this.shortcut.dataset.capturing = String(p.capturing);
+    this.autostart.checked = p.autostart;
+    this.onTop.checked = p.alwaysOnTop;
+    this.insert.checked = p.insert;
+    if (!this.tones.childElementCount)
+      this.tones.append(
+        ...p.tones.map((t) =>
+          el(
+            "label",
+            { title: t.name },
+            el("input", { type: "radio", name: "tone", value: t.id }),
+            el("span", { class: "emoji" }, t.sample),
+            t.name,
+          ),
+        ),
+      );
+    for (const [i, input] of [...this.tones.querySelectorAll("input")].entries()) input.checked = p.tones[i]?.checked ?? false;
+    setText(this.keyState, p.keyText);
+    this.keySave.disabled = p.keyBusy;
+    this.keyTest.disabled = p.keyBusy || !p.canTestKey;
+    this.keyRemove.hidden = !p.canRemoveKey;
+    this.keyRemove.disabled = p.keyBusy;
+    showMessage(this.keyMessage, p.keyMessage);
+    showMessage(this.message, p.message);
+    showMessage(this.recordMessage, p.recordMessage);
+    setText(this.version, p.version);
+    if (!this.open) {
+      this.open = true;
+      this.el.querySelector(".panel-body")?.scrollTo(0, 0);
+      this.close.focus();
+    }
+  }
+}
+
+function showMessage(node: HTMLElement, m: Message | null) {
+  node.hidden = !m;
+  node.dataset.kind = m?.kind ?? "info";
+  setText(node, m?.text ?? "");
+}

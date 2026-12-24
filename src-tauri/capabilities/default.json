@@ -1,0 +1,24 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "画面に許すこと。本体の決めた操作の呼び出しと、本体からの通知の受け取りだけ",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:default",
+    "allow-init",
+    "allow-show-window",
+    "allow-hide-window",
+    "allow-search",
+    "allow-search-meaning",
+    "allow-copy",
+    "allow-save-settings",
+    "allow-pause-shortcut",
+    "allow-save-key",
+    "allow-remove-key",
+    "allow-test-key",
+    "allow-add-history",
+    "allow-remove-history",
+    "allow-clear",
+    "allow-open-link"
+  ]
+}

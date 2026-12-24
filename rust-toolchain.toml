@@ -1,0 +1,5 @@
+# 使う Rust の版。clippy の警告をエラーにしているので、上げるときは npm run check を通してから
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
