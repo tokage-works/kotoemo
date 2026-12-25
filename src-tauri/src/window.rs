@@ -1,4 +1,8 @@
 //! 窓の作成と、出し入れ。いつ出すかは画面側の状態機械が決め、ここは言われたとおりに動かす。
+//!
+//! 出し入れと「常に手前」は、Tauri の show・hide・set_focusable・set_always_on_top を使わず、Windows に直接頼む。
+//! Tauri は窓の性質を 1 つ変えるたびに SW_SHOW で出し直すので、使っているアプリからフォーカスを奪う。
+//! 一部だけ Tauri に頼むと、見えているかの記録がずれて、逆に隠されることがある。
 
 use crate::{App, log};
 use std::path::Path;
@@ -7,6 +11,14 @@ use tauri::window::Color;
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, Monitor, PhysicalPosition, PhysicalRect, PhysicalSize, Theme,
     Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+};
+
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GWL_EXSTYLE, GetForegroundWindow, GetWindowLongPtrW, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, SW_HIDE,
+    SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow, SetWindowLongPtrW,
+    SetWindowPos, ShowWindow, WS_EX_NOACTIVATE,
 };
 
 pub const MAIN: &str = "main";
@@ -92,7 +104,6 @@ fn harden(window: &WebviewWindow) {
 
 /// 窓が見えているか、操作中か
 pub fn status(window: &WebviewWindow) -> (bool, bool) {
-    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
     let visible = window.is_visible().unwrap_or(false);
     // SAFETY: 引数の無い問い合わせ
     let front = unsafe { GetForegroundWindow() };
@@ -158,8 +169,11 @@ fn fit(wanted: PhysicalSize<u32>, area: PhysicalSize<u32>) -> PhysicalSize<u32> 
     PhysicalSize::new(wanted.width.min(area.width), wanted.height.min(area.height))
 }
 
-pub fn show(app: &AppHandle) -> tauri::Result<()> {
+/// 窓を出す。focus が false なら、使っているアプリにフォーカスを残し、クリックしても取らないようにする
+pub fn show(app: &AppHandle, focus: bool) -> tauri::Result<()> {
     let Some(window) = main(app) else { return Ok(()) };
+    let hwnd = window.hwnd()?;
+    set_resting(hwnd, !focus);
     if !window.is_visible()? {
         let (size, last) = {
             let store = app.state::<App>();
@@ -170,16 +184,106 @@ pub fn show(app: &AppHandle) -> tauri::Result<()> {
         if place(&window, size, last).is_err() {
             log::event("place failed");
         }
-        window.show()?;
+        // SAFETY: 自分の窓を渡すだけ
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        }
+        if !focus {
+            // 「常に手前」を切っていても、使っているアプリの裏に開かないように
+            order(hwnd, HWND_TOP);
+        }
     }
-    window.set_focus()
+    if focus {
+        to_front(hwnd);
+    }
+    Ok(())
+}
+
+/// クリックされてもフォーカスを取らないようにするか
+fn set_resting(hwnd: HWND, resting: bool) {
+    let flag = WS_EX_NOACTIVATE.0 as isize;
+    // SAFETY: 自分の窓の値を読み書きするだけ
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        SetWindowLongPtrW(
+            hwnd,
+            GWL_EXSTYLE,
+            if resting { style | flag } else { style & !flag },
+        );
+    }
+}
+
+/// フォーカスを取らないはずの窓が、クリックなどで前に出てしまっているか
+pub fn is_front_against_rest(app: &AppHandle) -> bool {
+    main(app).and_then(|w| w.hwnd().ok()).is_some_and(|hwnd| {
+        // SAFETY: 問い合わせるだけ
+        unsafe {
+            GetForegroundWindow() == hwnd
+                && GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_NOACTIVATE.0 as isize != 0
+        }
+    })
+}
+
+/// 窓を前に出して、フォーカスを移す
+pub fn to_front(hwnd: HWND) {
+    // SAFETY: 無くなった窓を渡しても、失敗が返るだけ
+    unsafe {
+        if GetForegroundWindow() == hwnd || SetForegroundWindow(hwnd).as_bool() {
+            return;
+        }
+        // 前に出せるのは、直前に入力を受けたアプリだけ。画面へのクリックは WebView2 の別プロセスが受けるので、
+        // 何も動かさないマウスの入力を自分で送って、その資格を得る
+        let nothing = INPUT {
+            r#type: INPUT_MOUSE,
+            ..Default::default()
+        };
+        SendInput(&[nothing], size_of::<INPUT>() as i32);
+        let _ = SetForegroundWindow(hwnd);
+    }
+}
+
+fn order(hwnd: HWND, after: HWND) {
+    // SAFETY: 自分の窓を渡すだけ
+    let done = unsafe {
+        SetWindowPos(
+            hwnd,
+            Some(after),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
+        )
+    };
+    if done.is_err() {
+        log::event("order window failed");
+    }
+}
+
+pub fn set_always_on_top(app: &AppHandle, on: bool) {
+    if let Some(hwnd) = main(app).and_then(|w| w.hwnd().ok()) {
+        order(hwnd, if on { HWND_TOPMOST } else { HWND_NOTOPMOST });
+    }
+}
+
+/// ほかのアプリが前に出たことを、画面に伝える
+pub fn left(app: &AppHandle) {
+    if let Some(window) = main(app)
+        && status(&window) == (true, false)
+    {
+        let _ = window.emit("deactivated", ());
+    }
 }
 
 /// 隠す。操作中の窓を隠すと、Windows が直前のアプリに操作を戻す
 pub fn hide(app: &AppHandle) -> tauri::Result<()> {
     let Some(window) = main(app) else { return Ok(()) };
     remember(app);
-    window.hide()
+    // SAFETY: 自分の窓を渡すだけ
+    unsafe {
+        let _ = ShowWindow(window.hwnd()?, SW_HIDE);
+    }
+    Ok(())
 }
 
 /// 見えている窓の大きさと場所を、次に開くときのために覚える

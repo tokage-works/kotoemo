@@ -80,6 +80,11 @@ export interface State {
   forget: boolean;
   /** 今の検索結果の中で、絵文字を指したか */
   pointed: boolean;
+  /**
+   * フォーカスを取らずに出しているか。使っているアプリにカーソルが残り、キー入力は届かない。
+   * 「カーソルのある所に入れる」がオンのときだけ使う
+   */
+  resting: boolean;
   /** 開くたびに増える。画面は、変わったら一覧を先頭に戻す */
   visit: number;
 }
@@ -91,6 +96,9 @@ export type Event =
   | { type: "opened" }
   | { type: "openSettings" }
   | { type: "closeRequested" }
+  /** ほかのアプリが前に出た */
+  | { type: "deactivated" }
+  | { type: "searchPressed" }
   | { type: "input"; text: string }
   | { type: "debounced"; request: number }
   | { type: "found"; request: number; reply: SearchReply }
@@ -141,7 +149,8 @@ export type Event =
   | { type: "sectionPicked"; id: string };
 
 export type Effect =
-  | { type: "show" }
+  /** focus が false なら、使っているアプリにフォーカスを残す */
+  | { type: "show"; focus: boolean }
   | { type: "hide" }
   | { type: "focusSearch"; select: boolean }
   /** 選んでいる絵文字が見えるところまで動かす */
@@ -195,6 +204,7 @@ export function initialState(init: Init): State {
     pending: null,
     forget: false,
     pointed: false,
+    resting: false,
     visit: 0,
   };
 }
@@ -319,6 +329,7 @@ export function moveSelection(lengths: number[], columns: number, from: number, 
 // ---- 出来事を受ける ----
 
 const none: Effect[] = [];
+const show: Effect = { type: "show", focus: true };
 const flat = (s: State) => sections(s).flatMap((x) => x.items);
 
 /** 検索結果を見ているときの言葉だけを履歴に残す。入力の途中は残さない */
@@ -350,6 +361,7 @@ function hide(s: State): Step {
     {
       ...toList(s),
       base: "hidden",
+      resting: false,
       overlay: null,
       variants: null,
       historyIndex: -1,
@@ -365,15 +377,24 @@ function hide(s: State): Step {
   ];
 }
 
-function open(s: State): Step {
+/** 検索欄に打てるように、フォーカスを取る */
+function activate(s: State, select: boolean): Step {
+  return [{ ...s, resting: false }, [show, { type: "focusSearch", select }]];
+}
+
+function open(s: State, resting = false): Step {
   return [
     {
       ...toList(s),
+      resting,
       overlay: s.settings.welcomed ? null : "welcome",
       shownRecent: s.recent,
       visit: s.visit + 1,
     },
-    [{ type: "show" }, { type: "focusSearch", select: false }],
+    [
+      { type: "show", focus: !resting },
+      { type: "focusSearch", select: false },
+    ],
   ];
 }
 
@@ -487,23 +508,34 @@ function closeOverlay(s: State): Step {
 export const VARIANT_COLUMNS = 6;
 
 export function step(s: State, e: Event): Step {
+  const [next, effects] = decide(s, e);
+  // フォーカスを取らずに出している間は、検索欄にカーソルを入れない
+  return [next, next.resting ? effects.filter((x) => x.type !== "focusSearch") : effects];
+}
+
+function decide(s: State, e: Event): Step {
   if (s.overlay === "welcome" && !WELCOME_EVENTS.has(e.type)) return [s, none];
   if (s.base === "hidden" && !HIDDEN_EVENTS.has(e.type)) return [s, none];
 
   switch (e.type) {
     case "summoned":
-      if (!e.visible || s.base === "hidden") return open(s);
-      if (!e.focused) return [s, [{ type: "show" }, { type: "focusSearch", select: s.overlay === null }]];
-      return hide(s);
+      if (!e.visible || s.base === "hidden") return open(s, s.settings.insert && s.settings.welcomed);
+      return e.focused ? hide(s) : activate(s, s.overlay === null);
     case "opened":
-      return s.base === "hidden" ? open(s) : [s, [{ type: "show" }]];
+      return s.base === "hidden" ? open(s) : [{ ...s, resting: false }, [show]];
     case "openSettings": {
-      const [shown, effects] = s.base === "hidden" ? open(s) : ([s, [{ type: "show" }]] as Step);
+      const [shown, effects] = s.base === "hidden" ? open(s) : ([{ ...s, resting: false }, [show]] as Step);
       if (shown.overlay === "welcome") return [shown, effects];
       return [{ ...shown, overlay: "settings", variants: null }, effects.filter((x) => x.type !== "focusSearch")];
     }
     case "closeRequested":
       return hide(s);
+    case "deactivated":
+      // 設定では、ほかのアプリからキーを写してきて貼ることがあるので、フォーカスを取れるままにする
+      if (!s.settings.insert || s.resting || s.overlay === "settings" || s.overlay === "welcome") return [s, none];
+      return [{ ...s, resting: true }, [{ type: "show", focus: false }]];
+    case "searchPressed":
+      return s.resting ? activate(s, false) : [s, none];
 
     case "input":
       if (s.overlay === "settings" || s.overlay === "welcome") return [s, none];
@@ -640,7 +672,10 @@ export function step(s: State, e: Event): Step {
 
     case "settingsToggled":
       if (s.overlay === "settings") return closeOverlay(s);
-      return [{ ...s, overlay: "settings", variants: null, historyIndex: -1 }, rememberQuery(s)];
+      return [
+        { ...s, resting: false, overlay: "settings", variants: null, historyIndex: -1 },
+        [...rememberQuery(s), ...(s.resting ? [show] : none)],
+      ];
     case "settingChanged": {
       const [next, effects] = save({ ...s, capturing: false }, e.patch);
       return [next, s.capturing && !effects.length ? [{ type: "pauseShortcut", paused: false }] : effects];

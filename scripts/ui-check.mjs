@@ -252,7 +252,7 @@ try {
   );
 
   // ---- 設定 ----
-  const hides = (await calls()).filter((c) => c === "hide").length;
+  let hides = (await calls()).filter((c) => c === "hide").length;
   await click(".search-bar > .icon-button");
   check("設定：開く", await until("!document.querySelector('.panel[aria-label=設定]').hidden"));
   check("設定：下の画面は触れない", await run("document.querySelector('.main').inert"));
@@ -271,6 +271,25 @@ try {
       (await until("document.querySelector('.status-bar').textContent.includes('入れました')")) &&
       (await calls()).filter((c) => c === "hide").length === hides,
     [await calls(), await status()],
+  );
+  await run("window.mock.emit({ type: 'deactivated' })");
+  // 前に押した絵文字の知らせを消し、何も選んでいない状態で操作の案内を見る
+  await run("window.mock.emit({ type: 'closeRequested' })");
+  await run("window.mock.emit({ type: 'summoned', visible: false, focused: false })");
+  check(
+    "フォーカスを取らずに開いたとき：カーソルを出さず、検索のしかたを知らせる",
+    (await until("document.querySelector('.status-bar').textContent.includes('Ctrl+Alt+E で検索')")) &&
+      !(await run("document.activeElement.matches('.search-input')")) &&
+      (await calls()).at(-1) === "rest",
+    [await status(), await calls()],
+  );
+  await page.shot(`${OUT}/resting.png`);
+  hides++;
+  await click(".search-input");
+  check(
+    "フォーカスを取らずに開いたとき：検索欄を押すと打てる",
+    (await until("document.activeElement.matches('.search-input')")) && (await calls()).at(-1) === "show",
+    await calls(),
   );
   await click(".search-bar > .icon-button");
   await until("!document.querySelector('.panel[aria-label=設定]').hidden");

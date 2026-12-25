@@ -38,6 +38,7 @@ export class Presenter {
     this.state = { ...initialState({ ...init, emojis }), hidden };
     this.view = new RootView({
       onInput: (text) => this.send({ type: "input", text }),
+      onSearchPress: () => this.send({ type: "searchPressed" }),
       onHistory: () => this.send({ type: "historyToggled" }),
       onSettings: () => this.send({ type: "settingsToggled" }),
       onHistoryPick: (index) => this.send({ type: "historyPicked", index }),
@@ -178,7 +179,7 @@ export class Presenter {
     switch (e.type) {
       case "show":
         return ask(
-          h.show(),
+          h.show(e.focus),
           () => null,
           () => null,
         );
@@ -298,6 +299,7 @@ export class Presenter {
     this.view.render({
       search: {
         query: s.query,
+        resting: s.resting,
         historyOpen: s.overlay === "history",
         settingsOpen: s.overlay === "settings",
         active: activeId(s, searching),
@@ -412,7 +414,9 @@ export class Presenter {
       text:
         s.base === "searching"
           ? "意味の近い絵文字を探しています"
-          : `クリックか Enter で${s.settings.insert ? "入力" : "コピー"}、右クリックで肌の色などの違い`,
+          : s.resting
+            ? `クリックで入力、${shortcutLabel(s.settings.shortcut)} で検索、右クリックで肌の色などの違い`
+            : `クリックか Enter で${s.settings.insert ? "入力" : "コピー"}、右クリックで肌の色などの違い`,
     };
   }
 }

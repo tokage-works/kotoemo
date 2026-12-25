@@ -97,8 +97,8 @@ pub fn init(state: State<'_, App>) -> Init {
 }
 
 #[tauri::command]
-pub fn show_window(app: AppHandle) {
-    if let Err(e) = window::show(&app) {
+pub fn show_window(app: AppHandle, focus: bool) {
+    if let Err(e) = window::show(&app, focus) {
         log::failure("show", std::mem::discriminant(&e));
     }
 }
@@ -206,9 +206,9 @@ fn write_clipboard(text: &str) -> bool {
 }
 
 #[tauri::command(async)]
-pub fn copy(state: State<'_, App>, char: String, insert: bool) -> CopyReply {
+pub fn copy(app: AppHandle, state: State<'_, App>, char: String, insert: bool) -> CopyReply {
     let ok = state.catalog.contains(&char) && write_clipboard(&char);
-    let inserted = ok && insert && insert::paste();
+    let inserted = ok && insert && insert::paste(&app);
     let mut store = state.store();
     if !ok {
         log::event("copy failed");
@@ -260,10 +260,8 @@ pub fn save_settings(app: AppHandle, state: State<'_, App>, settings: Settings) 
         next.autostart = current.autostart;
         message = "Windows の起動時に立ち上げる設定を変えられませんでした";
     }
-    if next.always_on_top != current.always_on_top
-        && let Some(w) = window::main(&app)
-    {
-        let _ = w.set_always_on_top(next.always_on_top);
+    if next.always_on_top != current.always_on_top {
+        window::set_always_on_top(&app, next.always_on_top);
     }
     *state.applied() = next.clone();
     if state.store().save_settings(next.clone()).is_err() {

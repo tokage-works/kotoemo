@@ -151,6 +151,14 @@ public static class HiddenDesktop {
       return h != IntPtr.Zero && SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, 0x15) ? "True" : "False";
     });
   }
+  // Whether a click leaves the focus where it is (WS_EX_NOACTIVATE).
+  [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr h, int index);
+  public static string NoActivate(int pid, string desktop) {
+    return On(desktop, delegate() {
+      IntPtr h = Find(pid);
+      return h != IntPtr.Zero && (GetWindowLongW(h, -20) & 0x08000000) != 0 ? "True" : "False";
+    });
+  }
   // Asks the window to close, as the X button does (WM_CLOSE).
   public static string Close(int pid, string desktop) {
     return On(desktop, delegate() {
@@ -208,6 +216,11 @@ export function closeWindow(pid, desktop = HIDDEN) {
 export function windowRect(pid, desktop = HIDDEN) {
   const text = powershell(`${NATIVE}; [HiddenDesktop]::Rect(${Number(pid)}, ${quoted(desktop)})`);
   return text ? text.split(",").map(Number) : [];
+}
+
+/** True if the visible window is one that a click does not activate. */
+export function isNoActivate(pid, desktop = HIDDEN) {
+  return powershell(`${NATIVE}; [HiddenDesktop]::NoActivate(${Number(pid)}, ${quoted(desktop)})`) === "True";
 }
 
 /** Moves the window without activating it. True if it was moved. */

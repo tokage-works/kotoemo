@@ -1,11 +1,13 @@
 //! 選んだ絵文字を、直前に使っていたアプリのカーソルのある所に入れる。
-//! コピーした後で操作をそのアプリに戻し、Ctrl+V を送る。
+//! 窓はふだんフォーカスを取らないので、コピーした後で Ctrl+V を送るだけで届く。検索のために取っていたときは、先に戻す。
 
-use crate::{dev_env, log};
+use crate::{dev_env, log, window};
 use std::ffi::c_void;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
+use tauri::AppHandle;
 use windows::Win32::Foundation::{HANDLE, HWND};
 use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
 use windows::Win32::System::Threading::{
@@ -19,12 +21,14 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EVENT_SYSTEM_FOREGROUND, GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId, IsIconic,
-    IsWindowVisible, SetForegroundWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS,
+    IsWindowVisible, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS,
 };
 use windows::core::Owned;
 
 /// 最後に操作していた、ほかのアプリの窓
 static LAST: AtomicIsize = AtomicIsize::new(0);
+/// Windows から呼び返される関数には値を渡せないので、ここに置く
+static APP: OnceLock<AppHandle> = OnceLock::new();
 
 /// 文字を入れる先にならない、Windows の部品。通知領域や Alt+Tab を経て窓を開いても、その前のアプリを覚えておく
 const NOT_APPS: &[&str] = &[
@@ -39,7 +43,8 @@ const NOT_APPS: &[&str] = &[
 ];
 
 /// 操作する窓が替わるたびに覚える。メッセージを処理しているスレッド（setup）から呼ぶ
-pub fn watch() {
+pub fn watch(app: &AppHandle) {
+    let _ = APP.set(app.clone());
     // SAFETY: 呼び返される関数は static で、アプリが終わるまで外さない
     let hook = unsafe {
         note(GetForegroundWindow());
@@ -61,13 +66,16 @@ pub fn watch() {
 unsafe extern "system" fn on_foreground(
     _: HWINEVENTHOOK,
     _: u32,
-    window: HWND,
+    front: HWND,
     _: i32,
     _: i32,
     _: u32,
     _: u32,
 ) {
-    note(window);
+    note(front);
+    if let Some(app) = APP.get() {
+        window::left(app);
+    }
 }
 
 fn note(window: HWND) {
@@ -80,7 +88,10 @@ fn note(window: HWND) {
 }
 
 /// クリップボードにあるものを、直前に使っていたアプリに貼り付ける。送れなければ false
-pub fn paste() -> bool {
+pub fn paste(app: &AppHandle) -> bool {
+    if window::is_front_against_rest(app) {
+        log::event("insert: click took focus");
+    }
     let target = HWND(LAST.load(Ordering::Relaxed) as *mut c_void);
     match send_paste(target) {
         Ok(()) => true,
@@ -105,7 +116,7 @@ fn send_paste(target: HWND) -> Result<(), &'static str> {
             return Err("insert: keys are held");
         }
         if GetForegroundWindow() != target {
-            let _ = SetForegroundWindow(target);
+            window::to_front(target);
             if !wait_until(Duration::from_millis(500), || GetForegroundWindow() == target) {
                 return Err("insert: target did not come up");
             }

@@ -7,7 +7,15 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { connectPage } from "./cdp.mjs";
-import { closeWindow, moveWindow, SW_SHOWNOACTIVATE, startHidden, windowRect, windowTitle } from "./hidden-desktop.mjs";
+import {
+  closeWindow,
+  isNoActivate,
+  moveWindow,
+  SW_SHOWNOACTIVATE,
+  startHidden,
+  windowRect,
+  windowTitle,
+} from "./hidden-desktop.mjs";
 import { actions } from "./page-actions.mjs";
 
 const OUT = "out/app";
@@ -157,7 +165,7 @@ try {
     const at = performance.now();
     await invoke('plugin:event|emit', { event: 'summoned', payload: { visible: false, focused: false } });
     // 窓を出す処理は順番に動くので、これが返れば、先に頼んだ分も終わっている
-    await invoke('show_window');
+    await invoke('show_window', { focus: true });
     await new Promise((r) => requestAnimationFrame(r));
     return Math.round(performance.now() - at);
   })()`);
@@ -210,6 +218,39 @@ try {
   );
   console.log(`    ${await status()}`);
   await stop(other);
+
+  // 実際に押してもフォーカスが移らないかは、入力の届かない見えないデスクトップでは分からない。窓の性質だけを見る
+  const resting = async (want) => {
+    for (let i = 0; i < 8; i++, await sleep(100)) if (isNoActivate(pid) === want) return true;
+    return false;
+  };
+  await emit("summoned", { visible: true, focused: true });
+  await shown(false);
+  await emit("summoned", { visible: false, focused: false });
+  check(
+    "フォーカス：ショートカットの 1 回目は、取らない窓として開く",
+    (await shown(true)) && (await resting(true)) && !(await run("document.activeElement.matches('.search-input')")),
+  );
+  await emit("summoned", { visible: true, focused: false });
+  check(
+    "フォーカス：2 回目で、打てるようになる",
+    (await resting(false)) && (await run("document.activeElement.matches('.search-input')")),
+  );
+  await emit("deactivated");
+  check("フォーカス：ほかのアプリが前に出たら、取らない形に戻る", await resting(true));
+  await click(".search-input");
+  check("フォーカス：検索欄を押すと、打てるようになる", await resting(false));
+  await emit("deactivated");
+  await resting(true);
+  await click(".search-bar > .icon-button");
+  check("フォーカス：設定を開くと、打てるようになる", await resting(false));
+  const onTop = ".panel[aria-label=設定] label.check:nth-of-type(2) input";
+  await click(onTop);
+  await saved("settings.json", (s) => s.alwaysOnTop === false);
+  check("設定：常に手前を切っても、窓は出たまま", (await shown(true)) && stored("settings.json").alwaysOnTop === false);
+  await click(onTop);
+  await saved("settings.json", (s) => s.alwaysOnTop === true);
+  await key("Escape");
 
   check("閉じるボタン：終わらずに隠れる", closeWindow(pid) && (await shown(false)) && alive(pid));
   const second = startHidden(exe, { show: SW_SHOWNOACTIVATE, env: { KOTOEMO_PROFILE: profile, KOTOEMO_NO_SHORTCUT: "1" } });

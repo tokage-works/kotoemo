@@ -47,8 +47,8 @@ export const mockHost: Host = {
   async listen(on) {
     emit = on;
   },
-  async show() {
-    calls.push("show");
+  async show(focus) {
+    calls.push(focus ? "show" : "rest");
   },
   async hide() {
     calls.push("hide");

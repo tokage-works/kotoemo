@@ -87,7 +87,11 @@ export class SettingsPanel {
         el("label", { class: "check" }, this.onTop, "常に手前に表示する"),
         el("h2", {}, "選んだとき"),
         el("label", { class: "check" }, this.insert, "カーソルのある所に入れる"),
-        el("p", { class: "note" }, "コピーした後、直前に使っていたアプリに Ctrl+V を送ります。"),
+        el(
+          "p",
+          { class: "note" },
+          "使っているアプリに Ctrl+V を送ります。窓はカーソルを取らずに開くので、検索は、もう一度ショートカットを押してから打ちます。",
+        ),
         el("h2", {}, "いつもの肌の色"),
         this.tones,
         el("h2", {}, "意味検索（Gemini の API キー）"),

@@ -10,9 +10,10 @@ export const tauriHost: Host = {
       listen("opened", () => on({ type: "opened" })),
       listen("open-settings", () => on({ type: "openSettings" })),
       listen("close-requested", () => on({ type: "closeRequested" })),
+      listen("deactivated", () => on({ type: "deactivated" })),
     ]);
   },
-  show: () => invoke("show_window"),
+  show: (focus) => invoke("show_window", { focus }),
   hide: () => invoke("hide_window"),
   search: (query) => invoke("search", { query }),
   searchMeaning: (query) => invoke("search_meaning", { query }),

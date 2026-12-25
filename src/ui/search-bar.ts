@@ -2,6 +2,8 @@ import { button, el, icon } from "./dom";
 
 export interface SearchBarProps {
   query: string;
+  /** キー入力が届かない間は、カーソルや枠を出さない */
+  resting: boolean;
   historyOpen: boolean;
   settingsOpen: boolean;
   /** 選んでいるものの id */
@@ -10,6 +12,7 @@ export interface SearchBarProps {
 
 export interface SearchBarEvents {
   onInput(text: string): void;
+  onSearchPress(): void;
   onHistory(): void;
   onSettings(): void;
 }
@@ -42,6 +45,7 @@ export class SearchBar {
       this.settings,
     );
     this.input.addEventListener("input", () => on.onInput(this.input.value));
+    this.input.addEventListener("pointerdown", () => on.onSearchPress());
     this.history.addEventListener("click", () => on.onHistory());
     this.settings.addEventListener("click", () => on.onSettings());
   }
@@ -49,6 +53,7 @@ export class SearchBar {
   render(p: SearchBarProps) {
     // 同じ値を書き直すと、変換中の文字が確定してしまう
     if (this.input.value !== p.query) this.input.value = p.query;
+    if (p.resting) this.input.blur();
     if (p.active) this.input.setAttribute("aria-activedescendant", p.active);
     else this.input.removeAttribute("aria-activedescendant");
     this.history.setAttribute("aria-expanded", String(p.historyOpen));

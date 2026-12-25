@@ -11,12 +11,14 @@ export type HostEvent =
   | { type: "summoned"; visible: boolean; focused: boolean }
   | { type: "opened" }
   | { type: "openSettings" }
-  | { type: "closeRequested" };
+  | { type: "closeRequested" }
+  | { type: "deactivated" };
 
 export interface Host {
   init(): Promise<Init>;
   listen(on: (e: HostEvent) => void): Promise<void>;
-  show(): Promise<void>;
+  /** focus が false なら、使っているアプリにフォーカスを残したまま出す */
+  show(focus: boolean): Promise<void>;
   hide(): Promise<void>;
   search(query: string): Promise<SearchReply>;
   searchMeaning(query: string): Promise<MeaningReply>;

@@ -27,6 +27,7 @@ export interface RootProps {
 
 export interface RootEvents {
   onInput(text: string): void;
+  onSearchPress(): void;
   onHistory(): void;
   onSettings(): void;
   onHistoryPick(index: number): void;

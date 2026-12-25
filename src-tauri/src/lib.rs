@@ -96,7 +96,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         start_hidden,
     });
 
-    insert::watch();
+    insert::watch(&handle);
     let webview = profile.map(|p| p.join("webview"));
     window::create(
         &handle,
