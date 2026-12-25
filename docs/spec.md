@@ -290,11 +290,14 @@ Gemini への問い合わせには通信の待ちがある。待つ間も結果�
 
 ### 段階 2：自分用の最初の版 — 済み
 
-3〜9 章の内容を作り、自分の PC で使う。`npm run release` で `dist/kotoemo.exe` を作る。
+3〜9 章の内容を作り、自分の PC で使う。`npm run release` で `dist/kotoemo.exe` とインストーラー `dist/kotoemo-Setup.exe`（Velopack）を作る。
+
+- インストール先は `%LOCALAPPDATA%\KotoemoApp`。アンインストールでフォルダごと消えるので、データの置き場やビルド先と別の名前にする
+- アンインストールすると、Windows の起動時に立ち上げる登録も消す。設定、履歴、API キーは残す
 
 ### 段階 3：公開の準備
 
-- インストーラーと自動更新（Velopack）
+- 自動更新（Velopack）
 - 制作者（tokage works）の表記とリンク、第三者ライセンスの表示
 - API キーの扱いを決め直す。自分のキーはアプリに入れられないので、使う人に用意してもらうか、PC 内で動くモデルに替える。後者の候補は日本語用の [ruri-v3-30m](https://huggingface.co/cl-nagoya/ruri-v3-30m)（Apache 2.0、約 147MB）
 - Gemini API の利用規約を読み直す。18 歳以上に限ること、一般消費者向けの利用を想定しないことが書かれている

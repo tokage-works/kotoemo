@@ -3,6 +3,7 @@
 mod commands;
 mod credentials;
 mod insert;
+mod installer;
 mod log;
 mod shortcut;
 mod window;
@@ -169,6 +170,7 @@ fn fatal() -> ! {
 }
 
 pub fn run() {
+    installer::handle();
     let mut context = tauri::generate_context!();
     if profile().is_some() {
         // ふだん使っているアプリが動いていても、確認用の起動がそちらを呼び出さないように、別のアプリとして扱う

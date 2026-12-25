@@ -1,12 +1,24 @@
-// 配布用の exe を作り、第三者のライセンスと一緒に dist/ に置く。
+// 配布用の exe とインストーラーを作り、第三者のライセンスと一緒に dist/ に置く。
 //   npm run release
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 const OUT = "dist";
 const target = process.env.CARGO_TARGET_DIR ?? join(process.env.LOCALAPPDATA, "kotoemo", "target");
+
+// インストール先は %LOCALAPPDATA%\<この名前>。アンインストールでフォルダごと消えるので、
+// ビルド先の kotoemo や、データを置く io.github.tokage-works.kotoemo と同じにしない（大文字と小文字は区別されない）
+const PACK_ID = "KotoemoApp";
+const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+
+// 時間のかかるビルドの前に確かめる
+try {
+  execFileSync("vpk", ["--help"], { stdio: "ignore" });
+} catch {
+  throw new Error("vpk が要ります。dotnet tool install -g vpk で入れてください");
+}
 
 const run = (command) =>
   new Promise((done, fail) => {
@@ -102,4 +114,26 @@ try {
   throw new Error("dist/kotoemo.exe を置き換えられません。通知領域のアイコンから終了して、もう一度動かしてください");
 }
 writeFileSync(join(OUT, "THIRD-PARTY-NOTICES.txt"), `${text}\n`);
+
+// インストーラー。exe とライセンスの一覧だけを詰める。自動更新はまだ無いので、更新用のファイルは残さない
+const work = mkdtempSync(join(tmpdir(), "kotoemo-pack-"));
+try {
+  const files = join(work, "files");
+  const packed = join(work, "packed");
+  mkdirSync(files);
+  for (const name of ["kotoemo.exe", "THIRD-PARTY-NOTICES.txt"]) copyFileSync(join(OUT, name), join(files, name));
+  execFileSync(
+    "vpk",
+    [
+      ...["pack", "--packId", PACK_ID, "--packVersion", version, "--packDir", files, "--mainExe", "kotoemo.exe"],
+      ...["--packTitle", "ことえも", "--packAuthors", "tokage works", "--runtime", "win-x64"],
+      ...["--framework", "webview2", "--icon", "src-tauri/icons/icon.ico", "--outputDir", packed],
+    ],
+    { stdio: ["ignore", "inherit", "inherit"] },
+  );
+  copyFileSync(join(packed, `${PACK_ID}-win-Setup.exe`), join(OUT, "kotoemo-Setup.exe"));
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
+console.log(`dist/kotoemo-Setup.exe  ${(statSync(join(OUT, "kotoemo-Setup.exe")).size / 1e6).toFixed(1)} MB`);
 console.log(`dist/kotoemo.exe  ${(statSync(exe).size / 1e6).toFixed(1)} MB`);

@@ -7,11 +7,16 @@
 - Windows 11（x64）
 - 意味検索を使うなら、[Gemini API のキー](https://aistudio.google.com/apikey)。無くても、名前やキーワードが一致する絵文字は探せる
 
-ビルドには Node.js 22 以降、Rust（版は [rust-toolchain.toml](rust-toolchain.toml)）、Microsoft C++ Build Tools と、[cargo-about](https://github.com/EmbarkStudios/cargo-about) が要る。
+ビルドには Node.js 22 以降、Rust（版は [rust-toolchain.toml](rust-toolchain.toml)）、Microsoft C++ Build Tools、[cargo-about](https://github.com/EmbarkStudios/cargo-about)、[vpk](https://docs.velopack.io/)（`dotnet tool install -g vpk`）が要る。
 
 ## 使い方
 
-`npm ci` の後に `npm run release` を実行すると、`dist/kotoemo.exe` ができる。インストールは要らず、この exe を起動すると通知領域に常駐する。
+`npm ci` の後に `npm run release` を実行すると、`dist/` に次の 2 つができる。どちらも、起動すると通知領域に常駐する。
+
+- `kotoemo-Setup.exe`：インストーラー。`%LOCALAPPDATA%\KotoemoApp` に入り、デスクトップとスタートメニューにショートカットができる。消すときは Windows の「設定」→「アプリ」から。コード署名をしていないので、Windows の警告が出ることがある
+- `kotoemo.exe`：インストールせずに使う exe
+
+自動更新は無い。
 
 `Ctrl+Alt+E` を押すと、前回と同じ場所に窓が開き、もう一度押すと隠れる。
 
@@ -35,7 +40,7 @@
 
 API キーは Windows の資格情報マネージャーに保存する。設定で入れていなければ、環境変数 `GEMINI_API_KEY` を使う。
 
-設定と履歴は `%APPDATA%\io.github.tokage-works.kotoemo`、ログは `%LOCALAPPDATA%\io.github.tokage-works.kotoemo\logs` にある。検索した言葉と API キーはログに書かない。
+設定と履歴は `%APPDATA%\io.github.tokage-works.kotoemo`、ログは `%LOCALAPPDATA%\io.github.tokage-works.kotoemo\logs` にある。検索した言葉と API キーはログに書かない。これらと API キーは、アンインストールしても残る。
 
 ## 開発
 
