@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "言葉やイメージから絵文字を探してコピーする、Windows 用の常駐ツール",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "node --env-file-if-exists=.env scripts/with-target.mjs tauri dev",
@@ -14,7 +15,7 @@
     "dev:ui": "vite",
     "build:ui": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "lint": "biome check src tests scripts/data scripts/ui-check.mjs scripts/page-actions.mjs scripts/app-check.mjs scripts/release.mjs vite.config.ts",
+    "lint": "biome check src tests scripts/data scripts/ui-check.mjs scripts/page-actions.mjs scripts/app-check.mjs scripts/release.mjs scripts/release-info.mjs scripts/notices.mjs vite.config.ts",
     "test": "vitest run",
     "tauri": "node scripts/with-target.mjs tauri",
     "test:rust": "node scripts/with-target.mjs cargo test --manifest-path src-tauri/Cargo.toml --workspace",
@@ -23,6 +24,7 @@
     "fmt:check": "cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check",
     "check:ui": "node scripts/ui-check.mjs",
     "check:app": "node --env-file-if-exists=.env scripts/app-check.mjs",
+    "notices": "node scripts/notices.mjs",
     "release": "node scripts/release.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run fmt:check && npm run clippy && npm run test:rust"
   },

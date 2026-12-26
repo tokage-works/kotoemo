@@ -26,6 +26,7 @@
 
 - 画面の状態はすべて `src/app/machine.ts` の `step` が決める。`presenter.ts` が唯一のまとめ役で、`src/ui/` の部品は受け取った値の表示と操作の受け渡しだけをする
 - `src-tauri/core` は Tauri に依存しない検索・保存・Gemini の処理。`src-tauri/src` は窓・常駐・コマンド
+- 自動更新は `src-tauri/src/update.rs`。取得元は `src-tauri/Cargo.toml` の `repository`
 - 絵文字の番号は `data/emoji.json` の並び。画面と本体で共通なので、途中で抜かない
 
 ## 確かめ方
@@ -33,6 +34,8 @@
 - `npm run check` の後、画面を変えたら `npm run check:ui`、本体を変えたら `npm run check:app`
 - 実物の確認は、見えないデスクトップと環境変数 `KOTOEMO_PROFILE`・`KOTOEMO_NO_SHORTCUT`・`KOTOEMO_NO_CLIPBOARD`（デバッグ版だけで効く。最後のものは、ほかのアプリへの Ctrl+V も止める）で行い、人の設定・ショートカット・クリップボードに触らない
 - cargo は `node scripts/with-target.mjs` を通す（npm の各コマンドは通している）。Dropbox の中に target を作らないため
+- 依存を変えたら `npm run notices` で `THIRD-PARTY-NOTICES.txt` を作り直す。`velopack`（Cargo.toml）と `vpk`（.config/dotnet-tools.json）は同じ版にそろえる
+- リリースの手順は [docs/development.md](docs/development.md) にある。CI が通る前にタグを push しない
 - 新しい PC では、`node_modules`・`dist-ui`・`out` を Dropbox の同期から外す
 
 ## 使うスキル

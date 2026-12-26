@@ -8,5 +8,6 @@ dist/
 dist-ui/
 out/
 src-tauri/target/
+target/
 src-tauri/gen/
 data/cache/
