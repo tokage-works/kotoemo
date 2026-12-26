@@ -4,6 +4,7 @@ description = "絵文字の検索と保存。Tauri に依存しない"
 version.workspace = true
 edition.workspace = true
 publish = false
+license = "MIT"
 
 [lints]
 workspace = true

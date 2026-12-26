@@ -19,6 +19,7 @@ const settings: Settings = {
   autostart: false,
   alwaysOnTop: true,
   insert: false,
+  checkUpdates: true,
   tone: "none",
   emojiSize: 40,
   width: 560,
@@ -55,6 +56,7 @@ const init = (over: Partial<Init> = {}): Init => ({
   storeProblem: false,
   shortcutFailed: false,
   startHidden: false,
+  update: null,
   ...over,
 });
 
@@ -374,6 +376,21 @@ describe("フォーカスを取らずに開く", () => {
     expect(run(opened(), { type: "deactivated" }).effects).toEqual([]);
     const panel = run(s, { type: "settingsToggled" }, { type: "deactivated" });
     expect(panel.s.resting).toBe(false);
+  });
+});
+
+describe("更新", () => {
+  it("隠れている間に届いた新しい版も覚え、押したら 1 回だけ始める", () => {
+    const s = run(initialState(init()), { type: "updateReady", version: "2.0.0" }, summoned).s;
+    expect(s.update).toBe("2.0.0");
+    const r = run(s, { type: "updatePressed" }, { type: "updatePressed" });
+    expect(r.effects).toEqual([{ type: "applyUpdate" }]);
+    const failed = run(r.s, { type: "updateFailed" }).s;
+    expect([failed.updateMessage?.kind, failed.busy.update]).toEqual(["error", false]);
+  });
+
+  it("新しい版が無ければ、何も始めない", () => {
+    expect(run(opened(), { type: "updatePressed" }).effects).toEqual([]);
   });
 });
 

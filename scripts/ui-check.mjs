@@ -336,6 +336,7 @@ try {
     ),
   );
   await page.shot(`${OUT}/settings-bottom.png`);
+  await run("document.querySelector('.tones').scrollIntoView({ block: 'center' })");
   await click(".tones label:nth-child(3) input");
   await key("Escape");
   check(
@@ -392,6 +393,26 @@ try {
     [await status(), await calls()],
   );
   await page.shot(`${OUT}/nowhere.png`);
+  await open("?demo=update");
+  check("更新：新しい版があることを知らせる", (await status()).includes("新しい版 9.9.9"), await status());
+  await click(".search-bar > .icon-button");
+  await until("!document.querySelector('.panel[aria-label=設定]').hidden");
+  await run("document.querySelector('.version').previousElementSibling.scrollIntoView()");
+  await run("[...document.querySelectorAll('.panel button')].find((b) => b.textContent === '再起動して更新する').click()");
+  check(
+    "更新：始められないときは、そのことを知らせる",
+    (await until("[...document.querySelectorAll('.message')].some((e) => e.textContent.includes('更新を始められません'))")) &&
+      (await calls()).includes("update"),
+    await calls(),
+  );
+  check(
+    "設定：制作者のリンクが並ぶ",
+    await run(
+      "['tokage works', 'GitHub', 'X', 'BOOTH'].every((t) => [...document.querySelectorAll('.panel .link')].some((b) => b.textContent === t))",
+    ),
+  );
+  await run("document.querySelector('.panel-body').scrollTo(0, 1e6)");
+  await page.shot(`${OUT}/about.png`);
   await open("?demo=taken");
   check(
     "ショートカットが取られているとき：設定を開いて知らせる",

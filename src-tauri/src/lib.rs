@@ -3,16 +3,16 @@
 mod commands;
 mod credentials;
 mod insert;
-mod installer;
 mod log;
 mod shortcut;
+mod update;
 mod window;
 
 use kotoemo_core::store::{Settings, Store};
 use kotoemo_core::{catalog::Catalog, vectors::VectorIndex, words::WordIndex};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager};
@@ -27,6 +27,7 @@ pub struct App {
     shortcut_paused: AtomicBool,
     shortcut_failed: bool,
     start_hidden: bool,
+    updater: Arc<update::Updater>,
 }
 
 impl App {
@@ -68,6 +69,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     log::start(&logs);
     log::event("start");
 
+    let updater = Arc::new(update::Updater::new());
+    updater.apply_pending();
+
     let catalog = Catalog::embedded();
     let words = WordIndex::new(&catalog);
     let vectors = VectorIndex::embedded(&catalog);
@@ -95,7 +99,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         shortcut_paused: AtomicBool::new(false),
         shortcut_failed,
         start_hidden,
+        updater: updater.clone(),
     });
+    update::watch(handle.clone(), updater);
 
     insert::watch(&handle);
     let webview = profile.map(|p| p.join("webview"));
@@ -170,7 +176,7 @@ fn fatal() -> ! {
 }
 
 pub fn run() {
-    installer::handle();
+    update::handle_startup();
     let mut context = tauri::generate_context!();
     if profile().is_some() {
         // ふだん使っているアプリが動いていても、確認用の起動がそちらを呼び出さないように、別のアプリとして扱う
@@ -203,6 +209,7 @@ pub fn run() {
             commands::add_history,
             commands::remove_history,
             commands::clear,
+            commands::apply_update,
             commands::open_link,
         ])
         // setup は build の後で動き、失敗を返すと Tauri が何も出さずに終わるので、ここで知らせる

@@ -1,6 +1,6 @@
 // 本体なしで画面を確かめるための仮の本体。配布物には入らない（vite.config.ts の __MOCK__）。
 // URL の ?demo= で状態を選ぶ: welcome（初回）、offline（意味検索に失敗）、taken（ショートカットを登録できない）、
-// nowhere（入れる先のアプリが無い）
+// nowhere（入れる先のアプリが無い）、update（新しい版がある。更新は始められない）
 import emojiFile from "../../data/emoji.json";
 import type { Emoji, Settings } from "../app/types";
 import type { Host, HostEvent } from "./host";
@@ -13,6 +13,7 @@ let settings: Settings = {
   autostart: false,
   alwaysOnTop: true,
   insert: false,
+  checkUpdates: true,
   tone: "none",
   emojiSize: 40,
   width: 560,
@@ -43,6 +44,7 @@ export const mockHost: Host = {
     storeProblem: false,
     shortcutFailed: demo === "taken",
     startHidden: false,
+    update: demo === "update" ? "9.9.9" : null,
   }),
   async listen(on) {
     emit = on;
@@ -105,6 +107,10 @@ export const mockHost: Host = {
     if (what === "recent") recent = [];
     else history = [];
     return { ok: true, recent, history };
+  },
+  async applyUpdate() {
+    calls.push("update");
+    return false;
   },
   async openLink(link) {
     calls.push(`link ${link}`);

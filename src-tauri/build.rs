@@ -16,6 +16,7 @@ const COMMANDS: &[&str] = &[
     "add_history",
     "remove_history",
     "clear",
+    "apply_update",
     "open_link",
 ];
 

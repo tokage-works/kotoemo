@@ -12,7 +12,8 @@ export type HostEvent =
   | { type: "opened" }
   | { type: "openSettings" }
   | { type: "closeRequested" }
-  | { type: "deactivated" };
+  | { type: "deactivated" }
+  | { type: "updateReady"; version: string };
 
 export interface Host {
   init(): Promise<Init>;
@@ -31,5 +32,7 @@ export interface Host {
   addHistory(query: string): Promise<string[]>;
   removeHistory(query: string): Promise<{ history: string[]; ok: boolean }>;
   clear(what: "recent" | "history"): Promise<{ ok: boolean; recent: string[]; history: string[] }>;
+  /** 始められたら true。アプリはこの後すぐに終わる */
+  applyUpdate(): Promise<boolean>;
   openLink(link: Link): Promise<void>;
 }

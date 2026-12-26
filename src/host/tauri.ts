@@ -11,6 +11,7 @@ export const tauriHost: Host = {
       listen("open-settings", () => on({ type: "openSettings" })),
       listen("close-requested", () => on({ type: "closeRequested" })),
       listen("deactivated", () => on({ type: "deactivated" })),
+      listen<string>("update-ready", (e) => on({ type: "updateReady", version: e.payload })),
     ]);
   },
   show: (focus) => invoke("show_window", { focus }),
@@ -26,5 +27,6 @@ export const tauriHost: Host = {
   addHistory: (query) => invoke("add_history", { query }),
   removeHistory: (query) => invoke("remove_history", { query }),
   clear: (what) => invoke("clear", { what }),
+  applyUpdate: () => invoke("apply_update"),
   openLink: (link) => invoke("open_link", { link }),
 };

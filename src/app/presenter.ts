@@ -62,6 +62,9 @@ export class Presenter {
         onAutostart: (autostart) => this.send({ type: "settingChanged", patch: { autostart } }),
         onAlwaysOnTop: (alwaysOnTop) => this.send({ type: "settingChanged", patch: { alwaysOnTop } }),
         onInsert: (insert) => this.send({ type: "settingChanged", patch: { insert } }),
+        onCheckUpdates: (checkUpdates) => this.send({ type: "settingChanged", patch: { checkUpdates } }),
+        onUpdate: () => this.send({ type: "updatePressed" }),
+        onLink: (link) => this.send({ type: "linkPressed", link }),
         onTone: (id) => this.send({ type: "settingChanged", patch: { tone: id as Tone } }),
         onKeySubmit: (key) => this.send({ type: "keySubmitted", key }),
         onKeyRemove: () => this.send({ type: "keyRemoved" }),
@@ -265,6 +268,12 @@ export class Presenter {
           (r) => ({ type: "cleared", what: e.what, ...r }),
           () => ({ type: "cleared", what: e.what, ok: false, recent: this.state.recent, history: this.state.history }),
         );
+      case "applyUpdate":
+        return ask(
+          h.applyUpdate(),
+          (started) => (started ? null : { type: "updateFailed" }),
+          () => ({ type: "updateFailed" }),
+        );
       case "openLink":
         return ask(
           h.openLink(e.link),
@@ -354,6 +363,10 @@ export class Presenter {
         autostart: s.settings.autostart,
         alwaysOnTop: s.settings.alwaysOnTop,
         insert: s.settings.insert,
+        checkUpdates: s.settings.checkUpdates,
+        update: s.update,
+        updating: s.busy.update,
+        updateMessage: s.updateMessage,
         tones: TONES.map((id) => ({
           id,
           ...TONE_NAMES[id],
@@ -409,6 +422,7 @@ export class Presenter {
     // 先頭の結果は自動で選ばれるので、自分で指すまでは理由の方を見せる
     if (s.base === "partial" && s.failure && !(s.pointed && name)) return { kind: "error", text: FAILURES[s.failure] };
     if (name) return { kind: "info", text: name };
+    if (s.update && s.base === "list") return { kind: "info", text: `新しい版 ${s.update} があります。設定から更新できます` };
     return {
       kind: "info",
       text:

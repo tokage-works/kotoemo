@@ -23,6 +23,8 @@ export interface Settings {
   alwaysOnTop: boolean;
   /** 選んだら、コピーに加えて、直前に使っていたアプリのカーソルのある所にも入れる */
   insert: boolean;
+  /** 新しい版があるか、GitHub に確かめに行く */
+  checkUpdates: boolean;
   tone: Tone;
   emojiSize: number;
   width: number;
@@ -58,6 +60,8 @@ export interface Init {
   shortcutFailed: boolean;
   /** 自動起動のときは、窓を出さずに待つ */
   startHidden: boolean;
+  /** ダウンロードまで済んだ新しい版 */
+  update: string | null;
 }
 
 export interface SearchReply {
@@ -68,4 +72,4 @@ export interface SearchReply {
 
 export type MeaningReply = { ok: true; meaning: number[] } | { ok: false; reason: Failure };
 
-export type Link = "apiKey";
+export type Link = "apiKey" | "site" | "github" | "x" | "booth";

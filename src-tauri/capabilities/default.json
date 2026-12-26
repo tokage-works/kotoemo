@@ -19,6 +19,7 @@
     "allow-add-history",
     "allow-remove-history",
     "allow-clear",
+    "allow-apply-update",
     "allow-open-link"
   ]
 }

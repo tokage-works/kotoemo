@@ -65,7 +65,7 @@ export interface State {
   variants: { emoji: number; index: number; anchor: number } | null;
   status: Status | null;
   /** 本体の返事を待っている操作。待つ間は同じ種類の操作を受けない */
-  busy: { copy: boolean; settings: boolean; key: boolean };
+  busy: { copy: boolean; settings: boolean; key: boolean; update: boolean };
   /** コピーの返事を待つ間に押されたもの。コピーだけならいちばん新しい 1 つ、カーソルのある所にも入れるなら全部 */
   nextCopies: { char: string; close: boolean }[];
   keyMessage: Status | null;
@@ -85,6 +85,9 @@ export interface State {
    * 「カーソルのある所に入れる」がオンのときだけ使う
    */
   resting: boolean;
+  /** ダウンロードまで済んだ新しい版 */
+  update: string | null;
+  updateMessage: Status | null;
   /** 開くたびに増える。画面は、変わったら一覧を先頭に戻す */
   visit: number;
 }
@@ -145,6 +148,9 @@ export type Event =
   | { type: "historyCleared" }
   | { type: "cleared"; what: "recent" | "history"; ok: boolean; recent: string[]; history: string[] }
   | { type: "linkPressed"; link: Link }
+  | { type: "updateReady"; version: string }
+  | { type: "updatePressed" }
+  | { type: "updateFailed" }
   | { type: "welcomeDone"; autostart: boolean; key: string }
   | { type: "sectionPicked"; id: string };
 
@@ -168,7 +174,9 @@ export type Effect =
   | { type: "removeKey" }
   | { type: "testKey" }
   | { type: "clear"; what: "recent" | "history" }
-  | { type: "openLink"; link: Link };
+  | { type: "openLink"; link: Link }
+  /** うまくいけば、アプリが終わって新しい版で起動し直す */
+  | { type: "applyUpdate" };
 
 export type Step = [State, Effect[]];
 
@@ -195,7 +203,7 @@ export function initialState(init: Init): State {
     historyIndex: -1,
     variants: null,
     status: startStatus(init),
-    busy: { copy: false, settings: false, key: false },
+    busy: { copy: false, settings: false, key: false, update: false },
     nextCopies: [],
     keyMessage: null,
     settingsMessage: init.shortcutFailed ? shortcutTaken : null,
@@ -205,6 +213,8 @@ export function initialState(init: Init): State {
     forget: false,
     pointed: false,
     resting: false,
+    update: init.update,
+    updateMessage: null,
     visit: 0,
   };
 }
@@ -745,6 +755,15 @@ function decide(s: State, e: Event): Step {
     }
     case "linkPressed":
       return [s, [{ type: "openLink", link: e.link }]];
+    case "updateReady":
+      return [{ ...s, update: e.version }, none];
+    case "updatePressed":
+      if (!s.update || s.busy.update) return [s, none];
+      return [{ ...s, updateMessage: null, busy: { ...s.busy, update: true } }, [{ type: "applyUpdate" }]];
+    case "updateFailed": {
+      const text = "更新を始められませんでした。ことえもを終了して、もう一度起動してください";
+      return [{ ...s, updateMessage: { kind: "error", text }, busy: { ...s.busy, update: false } }, none];
+    }
     case "welcomeDone": {
       if (s.overlay !== "welcome" || s.busy.settings) return [s, none];
       const [next, effects] = save({ ...s, overlay: null }, { welcomed: true, autostart: e.autostart });
@@ -763,6 +782,7 @@ const WELCOME_EVENTS = new Set<Event["type"]>([
   "closeRequested",
   "columns",
   "linkPressed",
+  "updateReady",
   "welcomeDone",
   "settingsSaved",
   "keyResult",
@@ -774,6 +794,8 @@ const HIDDEN_EVENTS = new Set<Event["type"]>([
   "opened",
   "openSettings",
   "columns",
+  "updateReady",
+  "updateFailed",
   "copied",
   "historyChanged",
   "settingsSaved",

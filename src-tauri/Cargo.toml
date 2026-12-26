@@ -19,6 +19,9 @@ description = "言葉やイメージから絵文字を探してコピーする�
 version.workspace = true
 edition.workspace = true
 publish = false
+license = "MIT"
+# 自動更新の取得元と、画面のリンクにも使う
+repository = "https://github.com/tokage-works/kotoemo"
 
 [lints]
 workspace = true
@@ -34,6 +37,8 @@ kotoemo-core = { path = "core" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tauri = { version = "2.13", features = ["tray-icon"] }
+# 配布と自動更新。版は .config/dotnet-tools.json の vpk とそろえる
+velopack = "=1.3.39-g8d2844f"
 tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"

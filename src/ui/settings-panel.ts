@@ -1,3 +1,4 @@
+import type { Link } from "../app/types";
 import { button, el, icon, setText } from "./dom";
 
 export interface Message {
@@ -13,6 +14,11 @@ export interface SettingsPanelProps {
   autostart: boolean;
   alwaysOnTop: boolean;
   insert: boolean;
+  checkUpdates: boolean;
+  /** ダウンロードまで済んだ新しい版 */
+  update: string | null;
+  updating: boolean;
+  updateMessage: Message | null;
   tones: { id: string; name: string; sample: string; checked: boolean }[];
   keyText: string;
   keyBusy: boolean;
@@ -31,6 +37,9 @@ export interface SettingsPanelEvents {
   onAutostart(on: boolean): void;
   onAlwaysOnTop(on: boolean): void;
   onInsert(on: boolean): void;
+  onCheckUpdates(on: boolean): void;
+  onUpdate(): void;
+  onLink(link: Link): void;
   onTone(id: string): void;
   onKeySubmit(key: string): void;
   onKeyRemove(): void;
@@ -38,6 +47,19 @@ export interface SettingsPanelEvents {
   onKeyLink(): void;
   onClearRecent(): void;
   onClearHistory(): void;
+}
+
+const LINKS: [Link, string][] = [
+  ["site", "tokage works"],
+  ["github", "GitHub"],
+  ["x", "X"],
+  ["booth", "BOOTH"],
+];
+
+function linkButton(text: string, onClick: () => void): HTMLButtonElement {
+  const node = button(text, { class: "link" });
+  node.addEventListener("click", onClick);
+  return node;
 }
 
 export class SettingsPanel {
@@ -65,6 +87,11 @@ export class SettingsPanel {
   private readonly keyMessage = el("p", { class: "message", role: "status" });
   private readonly message = el("p", { class: "message", role: "status" });
   private readonly recordMessage = el("p", { class: "message", role: "status" });
+  private readonly checkUpdates = el("input", { type: "checkbox" });
+  private readonly updateText = el("span", {});
+  private readonly updateNow = button("再起動して更新する");
+  private readonly updateRow = el("div", { class: "row", hidden: true }, this.updateText, this.updateNow);
+  private readonly updateMessage = el("p", { class: "message", role: "status" });
   private readonly version = el("p", { class: "note version" });
   private open = false;
 
@@ -107,7 +134,13 @@ export class SettingsPanel {
         el("h2", {}, "記録"),
         el("div", { class: "row" }, clearRecent, clearHistory),
         this.recordMessage,
+        el("h2", {}, "このアプリについて"),
         this.version,
+        this.updateRow,
+        this.updateMessage,
+        el("label", { class: "check" }, this.checkUpdates, "新しい版を自動で確かめる"),
+        el("p", { class: "note" }, "起動した後と 6 時間ごとに、GitHub へ確かめに行きます。検索した言葉は送りません。"),
+        el("div", { class: "row" }, "制作：", ...LINKS.map(([id, text]) => linkButton(text, () => on.onLink(id)))),
       ),
     );
     this.close.addEventListener("click", () => on.onClose());
@@ -116,6 +149,8 @@ export class SettingsPanel {
     this.autostart.addEventListener("change", () => on.onAutostart(this.autostart.checked));
     this.onTop.addEventListener("change", () => on.onAlwaysOnTop(this.onTop.checked));
     this.insert.addEventListener("change", () => on.onInsert(this.insert.checked));
+    this.checkUpdates.addEventListener("change", () => on.onCheckUpdates(this.checkUpdates.checked));
+    this.updateNow.addEventListener("click", () => on.onUpdate());
     this.tones.addEventListener("change", (e) => on.onTone((e.target as HTMLInputElement).value));
     form.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -141,6 +176,11 @@ export class SettingsPanel {
     this.autostart.checked = p.autostart;
     this.onTop.checked = p.alwaysOnTop;
     this.insert.checked = p.insert;
+    this.checkUpdates.checked = p.checkUpdates;
+    this.updateRow.hidden = !p.update;
+    setText(this.updateText, `新しい版 ${p.update ?? ""} があります。`);
+    this.updateNow.disabled = p.updating;
+    showMessage(this.updateMessage, p.updateMessage);
     if (!this.tones.childElementCount)
       this.tones.append(
         ...p.tones.map((t) =>

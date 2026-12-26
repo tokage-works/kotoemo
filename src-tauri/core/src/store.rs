@@ -35,6 +35,8 @@ pub struct Settings {
     pub always_on_top: bool,
     /// 選んだら、コピーに加えて、直前に使っていたアプリのカーソルのある所にも入れる
     pub insert: bool,
+    /// 新しい版があるか、GitHub に確かめに行く
+    pub check_updates: bool,
     pub tone: Tone,
     pub emoji_size: u32,
     pub width: u32,
@@ -52,6 +54,7 @@ impl Default for Settings {
             autostart: false,
             always_on_top: true,
             insert: false,
+            check_updates: true,
             tone: Tone::None,
             emoji_size: 40,
             width: 560,
@@ -487,5 +490,6 @@ mod tests {
         assert_eq!(s.settings().shortcut, "Control+Alt+KeyE");
         assert!(s.settings().always_on_top);
         assert!(!s.settings().insert);
+        assert!(s.settings().check_updates);
     }
 }

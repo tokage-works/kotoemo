@@ -60,6 +60,8 @@ pub struct Init {
     store_problem: bool,
     shortcut_failed: bool,
     start_hidden: bool,
+    /// ダウンロードまで済んだ新しい版
+    update: Option<String>,
 }
 
 #[tauri::command(async)]
@@ -93,6 +95,7 @@ pub fn init(state: State<'_, App>) -> Init {
         store_problem: !store.problems.is_empty(),
         shortcut_failed: state.shortcut_failed,
         start_hidden: state.start_hidden,
+        update: state.updater.ready_version(),
     }
 }
 
@@ -452,17 +455,36 @@ pub fn clear(state: State<'_, App>, what: What) -> ClearReply {
     }
 }
 
+/// 新しい版を入れて起動し直す。始められなければ false
+#[tauri::command(async)]
+pub fn apply_update(app: AppHandle, state: State<'_, App>) -> bool {
+    let started = state.updater.apply_after_exit();
+    if started {
+        window::remember(&app);
+        app.exit(0);
+    }
+    started
+}
+
 /// 開けるのは、ここに書いた URL だけ
 #[derive(Deserialize, Debug, Clone, Copy)]
 #[serde(rename_all = "camelCase")]
 pub enum Link {
     ApiKey,
+    Site,
+    Github,
+    X,
+    Booth,
 }
 
 impl Link {
     fn url(self) -> &'static str {
         match self {
             Link::ApiKey => "https://aistudio.google.com/apikey",
+            Link::Site => "https://tokage-lab.com/",
+            Link::Github => env!("CARGO_PKG_REPOSITORY"),
+            Link::X => "https://x.com/vrctokage",
+            Link::Booth => "https://tokageworks.booth.pm/",
         }
     }
 }
@@ -511,7 +533,12 @@ mod tests {
 
     #[test]
     fn links_are_chosen_by_name_only() {
-        assert!(serde_json::from_str::<Link>("\"apiKey\"").is_ok());
+        for name in ["apiKey", "site", "github", "x", "booth"] {
+            assert!(
+                serde_json::from_str::<Link>(&format!("\"{name}\"")).is_ok(),
+                "{name}"
+            );
+        }
         assert!(serde_json::from_str::<Link>("\"https://example.com\"").is_err());
     }
 
