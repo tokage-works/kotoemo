@@ -3271,8 +3271,8 @@ SOFTWARE.
 
 ================================================================
 MIT License
-- kotoemo 0.2.0
-- kotoemo-core 0.2.0
+- kotoemo 0.3.0
+- kotoemo-core 0.3.0
 - brotli-decompressor 6.4.2
 - dpi 0.1.2
 - rten-base 0.28.0
