@@ -19,6 +19,79 @@ struct ColorTheme {
     chars: Vec<String>,
 }
 
+/// 色の題材と、そのベクトル。題材は共通で、ベクトルはモデルごとに違う
+pub struct Themes {
+    chars: Vec<Vec<usize>>,
+    data: Vec<i8>,
+    dim: usize,
+    /// 入力した言葉が、題材と同じ話だとみなす近さ
+    same: f64,
+}
+
+impl Themes {
+    fn list() -> Vec<ColorTheme> {
+        serde_json::from_str(include_str!("../../../data/color-vectors.json")).expect("色の題材が読めない")
+    }
+
+    pub fn names() -> Vec<String> {
+        Self::list().into_iter().map(|t| t.theme).collect()
+    }
+
+    pub fn parse(bytes: &[u8], dim: usize, same: f64, catalog: &Catalog) -> Result<Self, String> {
+        let list = Self::list();
+        if bytes.len() != list.len() * dim {
+            return Err("色の題材の数と大きさが合わない".into());
+        }
+        let chars = list
+            .iter()
+            .map(|t| {
+                t.chars
+                    .iter()
+                    .map(|c| catalog.position(c))
+                    .collect::<Option<_>>()
+                    .ok_or_else(|| format!("一覧に無い色の絵文字がある: {}", t.theme))
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Self {
+            chars,
+            data: bytes.iter().map(|b| *b as i8).collect(),
+            dim,
+            same,
+        })
+    }
+
+    /// 入力した言葉と同じ話の題材があれば、似合う色の絵文字
+    pub fn find(&self, query: &[i8]) -> &[usize] {
+        let length = |v: &[i8]| f64::from(dot(v, v.iter().copied())).sqrt();
+        let size = length(query);
+        self.data
+            .chunks_exact(self.dim)
+            .zip(&self.chars)
+            .map(|(v, chars)| {
+                let near = f64::from(dot(query, v.iter().copied())) / (size * length(v)).max(1.0);
+                (near, chars)
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .filter(|(near, _)| *near >= self.same)
+            .map_or(&[], |(_, chars)| chars)
+    }
+}
+
+/// 点数の高い順に並べ、直接の連想の後ろに色を差し込む
+pub fn ranked(mut scored: Vec<(f64, usize)>, colors: &[usize]) -> Vec<usize> {
+    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let mut order: Vec<usize> = scored.into_iter().take(MAX_RESULTS).map(|(_, e)| e).collect();
+    let near = &order[..COLOR_AT.min(order.len())];
+    let colors: Vec<usize> = colors.iter().copied().filter(|c| !near.contains(c)).collect();
+    let at = near.len();
+    let mut rest = order.split_off(at);
+    rest.retain(|e| !colors.contains(e));
+    order.extend(colors);
+    order.extend(rest);
+    order.truncate(MAX_RESULTS);
+    order
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct Meta {
     pub model: String,
@@ -33,8 +106,7 @@ pub struct VectorIndex {
     data: Vec<i8>,
     /// ベクトルの並び → 絵文字の番号
     emoji: Vec<usize>,
-    themes: Vec<Vec<usize>>,
-    theme_data: Vec<i8>,
+    themes: Themes,
 }
 
 /// 入力した言葉のベクトルを縮める。並べる順番は向きだけで決まるので、いちばん大きな成分を 127 にする
@@ -47,7 +119,12 @@ pub fn quantize(v: &[f32]) -> Vec<i8> {
 }
 
 impl VectorIndex {
-    pub fn parse(meta_json: &str, bytes: &[u8], catalog: &Catalog) -> Result<Self, String> {
+    pub fn parse(
+        meta_json: &str,
+        bytes: &[u8],
+        theme_bytes: &[u8],
+        catalog: &Catalog,
+    ) -> Result<Self, String> {
         let meta: Meta = serde_json::from_str(meta_json).map_err(|e| e.to_string())?;
         if meta.dim == 0 || bytes.len() != meta.chars.len() * meta.dim {
             return Err("ベクトルの数と大きさが合わない".into());
@@ -62,47 +139,22 @@ impl VectorIndex {
             })
             .collect::<Result<Vec<_>, _>>()?;
         let data: Vec<i8> = bytes.iter().map(|b| *b as i8).collect();
+        let themes = Themes::parse(theme_bytes, meta.dim, SAME_THEME, catalog)?;
         Ok(Self {
             meta,
             data,
             emoji,
-            themes: Vec::new(),
-            theme_data: Vec::new(),
+            themes,
         })
-    }
-
-    fn with_colors(mut self, json: &str, bytes: &[u8], catalog: &Catalog) -> Result<Self, String> {
-        let themes: Vec<ColorTheme> = serde_json::from_str(json).map_err(|e| e.to_string())?;
-        if bytes.len() != themes.len() * self.meta.dim {
-            return Err("色の題材の数と大きさが合わない".into());
-        }
-        self.themes = themes
-            .iter()
-            .map(|t| {
-                t.chars
-                    .iter()
-                    .map(|c| catalog.position(c))
-                    .collect::<Option<_>>()
-                    .ok_or_else(|| format!("一覧に無い色の絵文字がある: {}", t.theme))
-            })
-            .collect::<Result<_, _>>()?;
-        self.theme_data = bytes.iter().map(|b| *b as i8).collect();
-        Ok(self)
     }
 
     pub fn embedded(catalog: &Catalog) -> Self {
         Self::parse(
             include_str!("../../../data/vectors.json"),
             include_bytes!("../../../data/vectors.bin"),
+            include_bytes!("../../../data/color-vectors.bin"),
             catalog,
         )
-        .and_then(|v| {
-            v.with_colors(
-                include_str!("../../../data/color-vectors.json"),
-                include_bytes!("../../../data/color-vectors.bin"),
-                catalog,
-            )
-        })
         .expect("同梱したベクトルが読めない")
     }
 
@@ -112,46 +164,18 @@ impl VectorIndex {
         if query.len() != self.meta.dim {
             return Vec::new();
         }
-        let mut scored: Vec<(i32, usize)> = self
+        let scored = self
             .data
             .chunks_exact(self.meta.dim)
             .zip(&self.emoji)
-            .map(|(v, e)| (dot(query, v), *e))
+            .map(|(v, e)| (f64::from(dot(query, v.iter().copied())), *e))
             .collect();
-        scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-        let mut order: Vec<usize> = scored.into_iter().take(MAX_RESULTS).map(|(_, e)| e).collect();
-        let near = &order[..COLOR_AT.min(order.len())];
-        let colors: Vec<usize> = self
-            .colors(query)
-            .iter()
-            .copied()
-            .filter(|c| !near.contains(c))
-            .collect();
-        let at = near.len();
-        let mut rest = order.split_off(at);
-        rest.retain(|e| !colors.contains(e));
-        order.extend(colors);
-        order.extend(rest);
-        order.truncate(MAX_RESULTS);
-        order
-    }
-
-    /// 入力した言葉と同じ話の題材があれば、似合う色の絵文字
-    fn colors(&self, query: &[i8]) -> &[usize] {
-        let length = |v: &[i8]| f64::from(dot(v, v)).sqrt();
-        let size = length(query);
-        self.theme_data
-            .chunks_exact(self.meta.dim)
-            .zip(&self.themes)
-            .map(|(v, chars)| (f64::from(dot(query, v)) / (size * length(v)).max(1.0), chars))
-            .max_by(|a, b| a.0.total_cmp(&b.0))
-            .filter(|(near, _)| *near >= SAME_THEME)
-            .map_or(&[], |(_, chars)| chars)
+        ranked(scored, self.themes.find(query))
     }
 }
 
-fn dot(a: &[i8], b: &[i8]) -> i32 {
-    a.iter().zip(b).map(|(x, y)| i32::from(*x) * i32::from(*y)).sum()
+pub fn dot(a: &[i8], b: impl Iterator<Item = i8>) -> i32 {
+    a.iter().zip(b).map(|(x, y)| i32::from(*x) * i32::from(y)).sum()
 }
 
 #[cfg(test)]
@@ -181,10 +205,8 @@ mod tests {
     fn colors_of_the_theme_come_after_the_closest_ones() {
         let c = Catalog::embedded();
         let v = VectorIndex::embedded(&c);
-        let themes: Vec<ColorTheme> =
-            serde_json::from_str(include_str!("../../../data/color-vectors.json")).unwrap();
-        let at = themes.iter().position(|t| t.theme == "クリスマス").unwrap();
-        let found = v.search(&v.theme_data[at * v.meta.dim..(at + 1) * v.meta.dim]);
+        let at = Themes::names().iter().position(|t| t == "クリスマス").unwrap();
+        let found = v.search(&v.themes.data[at * v.meta.dim..(at + 1) * v.meta.dim]);
         let place = |ch: &str| found.iter().position(|i| c.emojis[*i].char == ch);
         assert!(place("🎄").unwrap() < 10);
         assert_eq!(place("🔴"), Some(COLOR_AT));
@@ -194,7 +216,7 @@ mod tests {
         unique.sort_unstable();
         unique.dedup();
         assert_eq!(unique.len(), found.len());
-        assert!(v.colors(&vec![1; v.meta.dim]).is_empty());
+        assert!(v.themes.find(&vec![1; v.meta.dim]).is_empty());
     }
 
     #[test]

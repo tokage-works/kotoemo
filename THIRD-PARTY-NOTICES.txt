@@ -821,6 +821,38 @@ THE SOFTWARE.
 
 ================================================================
 MIT License
+- rayon-core 1.13.0
+- rayon 1.12.0
+
+Copyright (c) 2010 The Rust Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+================================================================
+MIT License
 - string_cache 0.11.0
 
 Copyright (c) 2012-2013 Mozilla Foundation
@@ -1163,6 +1195,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================
 MIT License
+- either 1.19.0
 - serde_with 3.25.0
 - serde_with_macros 3.25.0
 
@@ -1360,6 +1393,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ================================================================
 MIT License
 - httparse 1.10.1
+- num_cpus 1.17.0
 
 Copyright (c) 2015-2025 Sean McArthur
 
@@ -3241,6 +3275,15 @@ MIT License
 - kotoemo-core 0.1.0
 - brotli-decompressor 6.4.2
 - dpi 0.1.2
+- rten-base 0.28.0
+- rten-gemm 0.28.0
+- rten-onnx 0.28.0
+- rten-parallel 0.28.0
+- rten-shape-inference 0.28.0
+- rten-simd 0.28.0
+- rten-tensor 0.28.0
+- rten-vecmath 0.28.0
+- rten 0.28.0
 - tauri-plugin-autostart 2.7.0
 - tauri-plugin-global-shortcut 2.4.1
 - tauri-plugin-single-instance 2.5.5
@@ -3932,6 +3975,8 @@ THE SOFTWARE.
 ================================================================
 MIT License
 - crossbeam-channel 0.5.17
+- crossbeam-deque 0.8.8
+- crossbeam-epoch 0.9.21
 - crossbeam-utils 0.8.23
 
 The MIT License (MIT)
@@ -5395,6 +5440,15 @@ You do not have to comply with the license for elements of the material in the p
 or where your use is permitted by an applicable exception or limitation. No warranties are given.
 The license may not give you all of the permissions necessary for your intended use.
 For example, other rights such as publicity, privacy, or moral rights may limit how you use the material.
+
+================================================================
+ruri-v3-30m（名古屋大学。PC 内の意味検索に使うモデル）
+Apache License 2.0。全文は上の「Apache License 2.0」と同じ
+https://huggingface.co/cl-nagoya/ruri-v3-30m
+ONNX 形式の 8 ビットに変換されたもの（https://huggingface.co/onnx-community/ruri-v3-30m-ONNX）を使っている。
+語の一覧と点数は、並べ替えて data/ruri-vocab.bin に入れてある
+
+
 
 ================================================================
 @tauri-apps/api

@@ -19,13 +19,14 @@
 
 - 実装の前に docs/spec.md を読む。仕様と食い違う変更をするときは、仕様書も同じ変更で直す
 - 未決事項を決めたら仕様書に書き足し、「未決事項」から消す
-- 検索の並び・説明文・データを変えたら `npm run data:eval` で前後を比べる。38 個の検索語はこの評価で調整に使っているので、個々の検索語に合わせた作り込みはしない
+- 検索の並び・説明文・データを変えたら `npm run data:eval` と `npm run data:eval -- --local` で前後を比べる。説明文を直したら `npm run data:embed` と `npm run data:embed:local` の両方を動かす。38 個の検索語はこの評価で調整に使っているので、個々の検索語に合わせた作り込みはしない
 - 見た目は DESIGN.md の値だけを使う
 
 ## 作り
 
 - 画面の状態はすべて `src/app/machine.ts` の `step` が決める。`presenter.ts` が唯一のまとめ役で、`src/ui/` の部品は受け取った値の表示と操作の受け渡しだけをする
-- `src-tauri/core` は Tauri に依存しない検索・保存・Gemini の処理。`src-tauri/src` は窓・常駐・コマンド
+- `src-tauri/core` は Tauri に依存しない検索・保存・PC 内のモデル・Gemini の処理。`src-tauri/src` は窓・常駐・コマンド
+- 意味検索は、API キーが無ければ PC 内のモデル（`core/src/local.rs`、`local_index.rs`）、あれば Gemini。モデルは Git に入れず、`npm run model` で取る
 - 自動更新は `src-tauri/src/update.rs`。取得元は `src-tauri/Cargo.toml` の `repository`
 - 絵文字の番号は `data/emoji.json` の並び。画面と本体で共通なので、途中で抜かない
 

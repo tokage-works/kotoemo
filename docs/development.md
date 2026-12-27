@@ -7,7 +7,7 @@
 - 配布物を作るなら .NET SDK。Velopack の CLI（vpk）は `npm run release` が入れる
 - 第三者ライセンスの一覧を作り直すなら [cargo-about](https://github.com/EmbarkStudios/cargo-about)
 
-最初に `npm ci` を実行する。開発中に意味検索を使うなら、[.env.example](../.env.example) を `.env` に写して API キーを書く。
+最初に `npm ci` を実行する。開発中に Gemini での検索を使うなら、[.env.example](../.env.example) を `.env` に写して API キーを書く。
 
 ## コマンド
 
@@ -17,15 +17,23 @@
 | `npm run check`     | 型、lint、テスト、整形、clippy をまとめて確かめる         |
 | `npm run check:ui`  | 画面だけを、窓の無いブラウザで確かめる                    |
 | `npm run check:app` | 本物のアプリを、見えないデスクトップで確かめる            |
-| `npm run data:eval` | 検索の質を測る                                            |
+| `npm run data:eval` | 検索の質を Gemini で測る。`-- --local` を付けると PC 内のモデルで測る |
+| `npm run model`     | PC 内の検索に使うモデルを取ってくる。要るコマンドは自動で呼ぶ |
 | `npm run notices`   | `THIRD-PARTY-NOTICES.txt` を作り直す。依存を変えたら動かす |
 | `npm run release`   | 配布物を `dist/release/` に作る。アップロードはしない     |
 
-ビルド先は `%LOCALAPPDATA%\kotoemo\target`。環境変数 `CARGO_TARGET_DIR` で変えられる。
+ビルド先は `%LOCALAPPDATA%\kotoemo\target`。環境変数 `CARGO_TARGET_DIR` で変えられる。モデルは `%LOCALAPPDATA%\kotoemo\model` に置き、`KOTOEMO_MODEL_DIR` で変えられる。
+
+`npm test` と `npm run check:ui` は同時に動かさない。同時に動かすと、`npm test` が失敗することがある。
 
 ## 検索用のデータ
 
-[data/](../data/) にある。説明文（`descriptions.json`）と、題材に似合う色（`colors.json`）は手で直せる。直した後は `npm run data:embed` でベクトルを作り直す。
+[data/](../data/) にある。説明文（`descriptions.json`）と、題材に似合う色（`colors.json`）は手で直せる。直した後は、次の 2 つでベクトルを作り直す。
+
+- `npm run data:embed`：Gemini 用。API キーが要る
+- `npm run data:embed:local`：PC 内のモデル用。通信しない
+
+モデルを替えるときは、[scripts/model.mjs](../scripts/model.mjs) と [scripts/data/vocab.mjs](../scripts/data/vocab.mjs) の取得元とハッシュを直し、`npm run data:vocab` と `npm run data:embed:local` を動かす。
 
 ## リリース
 

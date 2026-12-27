@@ -1,5 +1,5 @@
 // 本物のアプリを、見えないデスクトップで動かして確かめる。人のフォーカス・ショートカット・クリップボードには触らない。
-//   npm run check:app            ビルドしてから確かめる（Gemini のキーがあれば、意味検索も実際に送る）
+//   npm run check:app            ビルドしてから確かめる（Gemini のキーがあれば、Gemini での検索も実際に送る）
 //   npm run check:app -- --keep  前のビルドをそのまま使う
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -50,7 +50,8 @@ const saved = async (name, ok) => {
   return false;
 };
 const started = [];
-async function launch() {
+/** 環境変数のキーは開発版だけが読む。何も渡さなければ、キーの無い人と同じ動きになる */
+async function launch({ geminiKey = "", modelDir } = {}) {
   const port = await freePort();
   const at = performance.now();
   const pid = startHidden(exe, {
@@ -59,6 +60,8 @@ async function launch() {
       KOTOEMO_PROFILE: profile,
       KOTOEMO_NO_SHORTCUT: "1",
       KOTOEMO_NO_CLIPBOARD: "1",
+      GEMINI_API_KEY: geminiKey,
+      ...(modelDir ? { KOTOEMO_MODEL_DIR: modelDir } : {}),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
     },
   });
@@ -74,7 +77,7 @@ const stop = async (pid) => {
 
 const GRID = ".grid-scroll:not([hidden])";
 const RESULTS = ".grid-scroll[aria-label=検索結果]:not([hidden])";
-const hasKey = Boolean(process.env.GEMINI_API_KEY);
+const realKey = process.env.GEMINI_API_KEY;
 let failed = 0;
 try {
   let { pid, page } = await launch();
@@ -107,28 +110,18 @@ try {
 
   await type("クリスマス");
   check("検索：言葉の一致がすぐ出る", await until(`document.querySelector('${RESULTS} .cell')`, 280));
-  if (hasKey) {
-    const at = performance.now();
-    check(
-      "検索：Gemini の意味検索が続く",
-      await until(`document.querySelectorAll('${RESULTS} .cell').length >= 40`, 9000),
-      await status(),
-    );
-    console.log(`    意味検索の結果が出るまで ${Math.round(performance.now() - at)} ms（入力が止まるのを待つ 300 ms を含む）`);
-    const found = (await cells()).slice(0, 40);
-    console.log(`    クリスマス: ${found.join("")}`);
-    check(
-      "検索：色や雰囲気の近いものも入る",
-      ["🎄", "🎅", "🎁", "❄️"].every((c) => found.includes(c)),
-      found,
-    );
-  } else {
-    check(
-      "検索：キーが無いことを知らせる",
-      await until("document.querySelector('.status-bar').dataset.kind === 'error'"),
-      await status(),
-    );
-  }
+  check(
+    "検索：キーが無くても、PC 内の意味検索がすぐ出る",
+    await until(`document.querySelectorAll('${RESULTS} .cell').length >= 40`, 500),
+    await status(),
+  );
+  const local = (await cells()).slice(0, 40);
+  console.log(`    クリスマス: ${local.join("")}`);
+  check(
+    "検索：色や雰囲気の近いものも入る",
+    ["🎄", "🎅", "🎁", "🔴"].every((c) => local.includes(c)),
+    local,
+  );
   await page.shot(`${OUT}/search.png`);
   await key("Enter");
   check(
@@ -142,15 +135,6 @@ try {
     stored("recent.json") !== null && JSON.stringify(stored("history.json") ?? "").includes("クリスマス"),
     readdirSync(join(profile, "data")),
   );
-  if (hasKey) {
-    await key("Escape");
-    await type("クリスマス");
-    check(
-      "検索：2 回目は Gemini に送らず、すぐ出る",
-      await until(`document.querySelectorAll('${RESULTS} .cell').length >= 40`, 280),
-    );
-  }
-
   const before = windowRect(pid);
   const place = [before[0] - 90, before[1] - 70];
   moveWindow(pid, ...place);
@@ -192,14 +176,6 @@ try {
   await click(".tones label:nth-child(2) input");
   await sleep(300);
   check("設定：肌の色を保存する", stored("settings.json")?.tone === "light", stored("settings.json"));
-  await run(
-    "document.querySelectorAll('.panel[aria-label=設定] button').forEach((b) => { if (b.textContent === '接続を確かめる') b.click(); })",
-  );
-  if (hasKey)
-    check(
-      "設定：接続を確かめられる",
-      await until("[...document.querySelectorAll('.message')].some((e) => e.textContent.includes('接続できました'))", 9000),
-    );
   await page.shot(`${OUT}/settings.png`);
   await click(".panel label:has(+ .note) input");
   check("設定：カーソルのある所に入れる設定を保存する", await saved("settings.json", (s) => s.insert === true));
@@ -253,7 +229,10 @@ try {
   await key("Escape");
 
   check("閉じるボタン：終わらずに隠れる", closeWindow(pid) && (await shown(false)) && alive(pid));
-  const second = startHidden(exe, { show: SW_SHOWNOACTIVATE, env: { KOTOEMO_PROFILE: profile, KOTOEMO_NO_SHORTCUT: "1" } });
+  const second = startHidden(exe, {
+    show: SW_SHOWNOACTIVATE,
+    env: { KOTOEMO_PROFILE: profile, KOTOEMO_NO_SHORTCUT: "1", GEMINI_API_KEY: "" },
+  });
   started.push(second);
   check(
     "2 つ目の起動：動いている窓を出し、自分は終わる",
@@ -301,6 +280,59 @@ try {
   failed += a.failures.length;
   page.close();
   await stop(pid);
+
+  // 意味検索の相手を変えて確かめる
+  const searched = async (options, name, body) => {
+    ({ pid, page } = await launch(options));
+    a = actions(page);
+    await a.type("クリスマス");
+    await body(a, () => page.run("document.querySelector('.status-bar').textContent"));
+    await page.shot(`${OUT}/${name}.png`);
+    failed += a.failures.length;
+    page.close();
+    await stop(pid);
+  };
+  const many = `document.querySelectorAll('${RESULTS} .cell').length >= 40`;
+  // 空白の入ったキーは、送る前に使えないと分かる
+  await searched({ geminiKey: "bad key" }, "switched", async (x, text) => {
+    x.check(
+      "切り替え：Gemini が使えなければ、PC 内の検索で続け、理由を出す",
+      (await x.until(many, 3000)) && (await text()).includes("切り替えました"),
+      await text(),
+    );
+  });
+  await searched({ modelDir: join(profile, "nothing") }, "nomodel", async (x, text) => {
+    x.check(
+      "モデル無し：言葉の一致だけを出し、理由を出す",
+      (await x.until("document.querySelector('.status-bar').dataset.kind === 'error'", 3000)) &&
+        (await text()).includes("PC 内の検索が使えない") &&
+        (await x.until(`document.querySelector('${RESULTS} .cell')`)),
+      await text(),
+    );
+  });
+  if (realKey)
+    await searched({ geminiKey: realKey }, "gemini", async (x, text) => {
+      const at = performance.now();
+      x.check(
+        "Gemini：キーがあれば Gemini で探す",
+        (await x.until(many, 9000)) && !(await text()).includes("切り替え"),
+        await text(),
+      );
+      console.log(`    Gemini の結果が出るまで ${Math.round(performance.now() - at)} ms（入力が止まるのを待つ 300 ms を含む）`);
+      await x.key("Escape");
+      await x.type("クリスマス");
+      x.check("Gemini：2 回目は送らず、すぐ出る", await x.until(many, 280));
+      await x.click(".search-bar > .icon-button");
+      await page.run(
+        "document.querySelectorAll('.panel[aria-label=設定] button').forEach((b) => { if (b.textContent === '接続を確かめる') b.click(); })",
+      );
+      x.check(
+        "設定：接続を確かめられる",
+        await x.until("[...document.querySelectorAll('.message')].some((e) => e.textContent.includes('接続できました'))", 9000),
+      );
+    });
+  else console.log("    Gemini のキーが無いので、Gemini での検索は確かめていない");
+
   const logs = readdirSync(join(profile, "logs"))
     .map((f) => readFileSync(join(profile, "logs", f), "utf8"))
     .join("");

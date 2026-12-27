@@ -17,5 +17,9 @@ base64 = "0.22"
 # TLS は Windows の Schannel を使う（証明書も Windows のものを見る）
 ureq = { version = "3", default-features = false, features = ["native-tls", "json"] }
 
+# PC 内の意味検索。Rust だけで ONNX のモデルを動かす
+rten = "0.28"
+rten-tensor = "0.28"
+
 [dev-dependencies]
 tempfile = "3"

@@ -77,7 +77,7 @@ try {
     return ["🇨🇶", "🇯🇵", "🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}"].map((c) => all.has(c)); })()`);
   check("一覧：フォントに無い旗だけを外す", JSON.stringify(hidden) === "[false,true,true]", hidden);
 
-  // ---- キーと検索 ----
+  // ---- キーと検索（キー無し。PC 内の検索） ----
   await open();
   await key("ArrowDown");
   check("キー：↓ で最初の絵文字を選ぶ", (await selectedCell()) === "0", await selectedCell());
@@ -90,7 +90,10 @@ try {
     await until(`document.querySelector('${RESULTS} .cell')?.textContent === '💖'`, 250),
     await chars(),
   );
-  check("検索：待つと意味の近いものが続く", await until(`document.querySelectorAll('${RESULTS} .cell').length > 40`));
+  check("検索：意味の近いものが続く", await until(`document.querySelectorAll('${RESULTS} .cell').length > 40`, 250));
+  // 入力が止まってから送るまでの 0.3 秒より長く待つ
+  await new Promise((r) => setTimeout(r, 500));
+  check("キー無し：searchMeaning を呼ばずに結果が出る", !(await calls()).some((c) => c.startsWith("meaning ")), await calls());
   check("検索：最初の結果を選んでいる", (await selectedCell()) === "0", await selectedCell());
   check("検索：カテゴリーのボタンは隠れる", await run("document.querySelector('.section-bar').hidden"));
   await page.shot(`${OUT}/search.png`);
@@ -133,6 +136,16 @@ try {
   await key("Escape");
   check("Esc で検索語を消す", (await value()) === "" && !(await run("document.querySelector('.section-bar').hidden")));
 
+  // ---- Gemini の返事を待つ ----
+  await open("?demo=gemini");
+  await type("クリスマス");
+  check(
+    "Gemini：返事を待って意味の近いものが続く",
+    (await until(`document.querySelectorAll('${RESULTS} .cell').length > 40`)) && (await calls()).includes("meaning クリスマス"),
+    await calls(),
+  );
+  await key("Escape");
+
   // ---- 打っている間のちらつき ----
   // 描くたびに、見えている絵文字の数と、作り直した要素の数を記録する
   await run(`(() => {
@@ -168,6 +181,7 @@ try {
   await key("Escape");
 
   // ---- 違い ----
+  await open();
   await click(".section-bar button:nth-child(3)");
   const person = await run(`document.querySelector('${GRID} .section[data-id="People & Body"] .cell[data-more]').dataset.index`);
   await click(`${GRID} .cell[data-index="${person}"]`, { button: "right" });
@@ -314,6 +328,10 @@ try {
     await until("document.querySelector('.panel .message[data-kind=error]')?.textContent.includes('使えません')"),
   );
   await key("Escape");
+  const keyState = () => run("document.querySelector('.panel[aria-label=設定]').textContent");
+  check("設定：キーが無ければ、PC の中で検索していると書く", (await keyState()).includes("PC の中で検索しています"));
+  // キーの欄は、開いた直後は窓の下に隠れている
+  await run("document.querySelector('.panel form').scrollIntoView({ block: 'center' })");
   await click(".panel input[type=password]");
   await type("test-key");
   await click(".panel form button");
@@ -323,6 +341,11 @@ try {
       "window.mock.calls.includes('key 8') && document.querySelector('.panel').textContent.includes('キーを保存しました')",
     ),
     await calls(),
+  );
+  check(
+    "設定：キーを保存すると、Gemini で検索していると書く",
+    await until("document.querySelector('.panel[aria-label=設定]').textContent.includes('Gemini で検索しています')"),
+    await keyState(),
   );
   await run("document.querySelector('.version').scrollIntoView()");
   await run(
@@ -356,17 +379,37 @@ try {
   check("Esc で隠す", await until("window.mock.calls.at(-1) === 'hide'"), await calls());
 
   // ---- 失敗と初回 ----
-  await open("?demo=offline");
+  await open("?demo=switched");
   await type("クリスマス");
   check(
-    "つながらないとき：言葉の一致は出たまま、理由を知らせる",
-    (await until("document.querySelector('.status-bar').dataset.kind === 'error'")) && (await chars(1)).length === 1,
+    "切り替えたとき：意味の近いものも出したまま、理由を知らせる",
+    (await until("document.querySelector('.status-bar').textContent.includes('PC 内の検索に切り替えました')")) &&
+      (await run("document.querySelector('.status-bar').dataset.kind")) === "info" &&
+      (await run(`document.querySelectorAll('${RESULTS} .cell').length`)) > 40,
     await status(),
   );
-  await page.shot(`${OUT}/offline.png`);
+  await page.shot(`${OUT}/switched.png`);
   await key("ArrowRight");
   check(
-    "つながらないとき：指した絵文字の名前は出る",
+    "切り替えたとき：指すと名前に変わる",
+    await until(
+      `document.querySelector('.status-bar').textContent !== '' && !document.querySelector('.status-bar').textContent.includes('切り替え')`,
+    ),
+    await status(),
+  );
+  await open("?demo=nomodel");
+  await type("クリスマス");
+  check(
+    "モデルが無いとき：言葉の一致は出たまま、理由を知らせる",
+    (await until("document.querySelector('.status-bar').dataset.kind === 'error'")) &&
+      (await status()).includes("PC 内の検索が使えない") &&
+      (await chars(1)).length === 1,
+    await status(),
+  );
+  await page.shot(`${OUT}/nomodel.png`);
+  await key("ArrowRight");
+  check(
+    "モデルが無いとき：指した絵文字の名前は出る",
     await until(
       "document.querySelector('.status-bar').dataset.kind === 'info' && document.querySelector('.status-bar').textContent !== ''",
     ),
@@ -422,6 +465,10 @@ try {
   await open("?demo=welcome");
   check("初回：案内が出る", await run("!document.querySelector('.panel[aria-label=初めての設定]').hidden"));
   await page.shot(`${OUT}/welcome.png`);
+  check(
+    "初回：案内に API キーの欄が無い",
+    await run("!document.querySelector('.panel[aria-label=初めての設定] input[type=password]')"),
+  );
   await key("Escape");
   check("初回：Esc では閉じない", await run("!document.querySelector('.panel[aria-label=初めての設定]').hidden"));
   await click(".primary");

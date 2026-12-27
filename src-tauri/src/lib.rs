@@ -1,8 +1,9 @@
-//! 絵文字の意味検索ランチャーの本体。窓・常駐・保存・Gemini への問い合わせを受け持つ。
+//! 絵文字の意味検索ランチャーの本体。窓・常駐・保存・意味検索（PC 内のモデルか Gemini）を受け持つ。
 
 mod commands;
 mod credentials;
 mod insert;
+mod local;
 mod log;
 mod shortcut;
 mod update;
@@ -21,6 +22,7 @@ pub struct App {
     catalog: Catalog,
     words: WordIndex,
     vectors: VectorIndex,
+    local: local::Local,
     store: Mutex<Store>,
     /// いま効かせている設定。ファイルに保存できなかったときは、Store の値と違うことがある
     applied: Mutex<Settings>,
@@ -75,6 +77,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let catalog = Catalog::embedded();
     let words = WordIndex::new(&catalog);
     let vectors = VectorIndex::embedded(&catalog);
+    let (local, shown) = local::Local::new(&catalog);
     let vector_key = format!(
         "{}/{}/{}",
         vectors.meta.model, vectors.meta.dim, vectors.meta.query
@@ -94,6 +97,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         catalog,
         words,
         vectors,
+        local,
         store: Mutex::new(store),
         applied: Mutex::new(settings.clone()),
         shortcut_paused: AtomicBool::new(false),
@@ -102,6 +106,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         updater: updater.clone(),
     });
     update::watch(handle.clone(), updater);
+    local::watch(handle.clone(), shown);
 
     insert::watch(&handle);
     let webview = profile.map(|p| p.join("webview"));

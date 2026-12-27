@@ -151,7 +151,7 @@ export type Event =
   | { type: "updateReady"; version: string }
   | { type: "updatePressed" }
   | { type: "updateFailed" }
-  | { type: "welcomeDone"; autostart: boolean; key: string }
+  | { type: "welcomeDone"; autostart: boolean }
   | { type: "sectionPicked"; id: string };
 
 export type Effect =
@@ -568,14 +568,18 @@ function decide(s: State, e: Event): Step {
     case "meaningFound": {
       if (e.request !== s.request || s.base !== "searching") return [s, none];
       const next: State = e.reply.ok
-        ? { ...s, base: "results", meaning: e.reply.meaning }
+        ? { ...s, base: "results", meaning: e.reply.meaning, failure: e.reply.instead }
         : { ...s, base: "partial", failure: e.reply.reason };
       next.words ??= [];
       return [settle(s, next), none];
     }
     case "searchFailed":
       if (e.request !== s.request || s.base !== "searching") return [s, none];
-      return [settle(s, { ...s, base: "partial", words: s.words ?? [], failure: "server" }), none];
+      // 本体に頼めなかったとき。キーが無ければ、相手は Gemini ではなく PC 内のモデル
+      return [
+        settle(s, { ...s, base: "partial", words: s.words ?? [], failure: s.keySource === "none" ? "model" : "server" }),
+        none,
+      ];
 
     case "columns":
       return [{ ...s, columns: Math.max(1, e.columns) }, none];
@@ -727,7 +731,7 @@ function decide(s: State, e: Event): Step {
         kind: e.ok ? "info" : "error",
         text: e.message,
       };
-      // 初回の案内から入れたキーの結果は、設定を開いていないので下の欄に出す
+      // 返事を待たずに設定を閉じたときは、下の欄に出す
       const status = s.overlay === null && s.base !== "hidden" ? keyMessage : s.status;
       return [
         {
@@ -767,10 +771,7 @@ function decide(s: State, e: Event): Step {
     case "welcomeDone": {
       if (s.overlay !== "welcome" || s.busy.settings) return [s, none];
       const [next, effects] = save({ ...s, overlay: null }, { welcomed: true, autostart: e.autostart });
-      const key = e.key.trim();
-      const focus: Effect = { type: "focusSearch", select: false };
-      if (!key) return [next, [...effects, focus]];
-      return [withKeyBusy(next, "キーを確かめています"), [...effects, { type: "saveKey", key }, focus]];
+      return [next, [...effects, { type: "focusSearch", select: false }]];
     }
   }
 }
@@ -785,7 +786,6 @@ const WELCOME_EVENTS = new Set<Event["type"]>([
   "updateReady",
   "welcomeDone",
   "settingsSaved",
-  "keyResult",
 ]);
 
 /** 隠れている間に届いてよいもの。遅れて届いた検索の返事などは捨てる */

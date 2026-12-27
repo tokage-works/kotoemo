@@ -23,6 +23,7 @@ jobs:
       # scripts/with-target.mjs はこの値があればビルド先に使う。キャッシュするためリポジトリの中に置く
       CARGO_TARGET_DIR: ${{ github.workspace }}\target
       CARGO_TERM_COLOR: always
+      KOTOEMO_MODEL_DIR: ${{ github.workspace }}\model
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,6 +55,19 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: "src-tauri -> ../target"
+
+      # PC 内の意味検索のモデル。scripts/model.mjs がハッシュを確かめ、合わなければ取り直す
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: model
+          key: model-${{ hashFiles('scripts/model.mjs') }}
+
+      - name: モデルを取る
+        run: npm run model
+
+      # 8 ビットの計算は CPU の命令で少し変わる。テストが落ちたときに、どの CPU だったか分かるように
+      - name: CPU の名前
+        run: (Get-CimInstance Win32_Processor).Name
 
       - name: Rust の整形の確認
         run: npm run fmt:check

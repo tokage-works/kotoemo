@@ -15,7 +15,7 @@ Windows 11（x64）で動く。[Releases](https://github.com/tokage-works/kotoem
 
 コード署名をしていないので、「Windows によって PC が保護されました」と出ることがある。そのときは「詳細情報」→「実行」で進める。
 
-意味検索には、自分の [Gemini API のキー](https://aistudio.google.com/apikey) が要る。使えるのは 18 歳以上で、[Gemini API の利用規約](https://ai.google.dev/gemini-api/terms) に従う。キーが無くても、名前やキーワードが一致する絵文字は探せる。
+検索は PC の中だけで動く。GPU は使わない。
 
 ## 使い方
 
@@ -39,6 +39,12 @@ Windows 11（x64）で動く。[Releases](https://github.com/tokage-works/kotoem
 - `Ctrl+Alt+E` で隠すには、開いた後に 2 回押す。Enter や Esc などのキーは、検索欄に移ってから効く
 - Ctrl+V で貼り付けないアプリと、管理者として動いているアプリには入らない。絵文字はコピーされているので、手で貼る
 
+### Gemini で探す
+
+設定に自分の [Gemini API のキー](https://aistudio.google.com/apikey) を入れると、関連の強いものがより上に並ぶ。検索した言葉は Google に送られる。使えるのは 18 歳以上で、[Gemini API の利用規約](https://ai.google.dev/gemini-api/terms) に従う。
+
+通信できないときや、利用上限に達したときは、PC 内の検索に切り替わる。
+
 ## 設定
 
 検索欄の右のボタンか、通知領域のメニューから開く。変えられるのは、ショートカット、Windows の起動時に立ち上げるか、常に手前に表示するか、カーソルのある所に入れるか、いつもの肌の色、API キー、新しい版を自動で確かめるか。最近使った絵文字と検索履歴もここから消せる。
@@ -51,7 +57,7 @@ Windows 11（x64）で動く。[Releases](https://github.com/tokage-works/kotoem
 
 通信するのは次の 2 つだけ。
 
-- **意味検索：** 検索欄に入れた言葉を Google に送る。API キーを入れなければ送らない
+- **Gemini での検索：** 検索欄に入れた言葉を Google に送る。API キーを入れなければ送らない
 - **更新の確認：** 起動の 10 秒後と、その後 6 時間ごとに GitHub を見る。設定の「新しい版を自動で確かめる」で止められる
 
 | 保存するもの                 | 場所                                                       |
@@ -60,7 +66,7 @@ Windows 11（x64）で動く。[Releases](https://github.com/tokage-works/kotoem
 | 設定、最近使った絵文字、履歴 | `%APPDATA%\io.github.tokage-works.kotoemo`                 |
 | ログ                         | `%LOCALAPPDATA%\io.github.tokage-works.kotoemo\logs`       |
 
-検索した言葉と API キーはログに書かない。設定で API キーを入れていなければ、環境変数 `GEMINI_API_KEY` を使う。
+検索した言葉と API キーはログに書かない。
 
 消すときは、Windows の「設定」→「アプリ」から。上の表のものは残るので、要らなければ手で消す。
 

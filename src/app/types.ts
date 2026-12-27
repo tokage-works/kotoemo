@@ -34,7 +34,8 @@ export interface Settings {
   welcomed: boolean;
 }
 
-export type Failure = "noKey" | "badKey" | "quota" | "offline" | "server";
+/** 意味検索ができない理由。model は PC 内のモデルを読めない・動かせない */
+export type Failure = "badKey" | "quota" | "offline" | "server" | "model";
 
 /** キーをどこから読んでいるか */
 export type KeySource = "none" | "saved" | "env";
@@ -66,10 +67,11 @@ export interface Init {
 
 export interface SearchReply {
   words: number[];
-  /** 調べたことのある言葉なら、通信せずに入ってくる */
+  /** PC 内で探すときと、調べたことのある言葉は、通信せずに入ってくる */
   meaning: number[] | null;
 }
 
-export type MeaningReply = { ok: true; meaning: number[] } | { ok: false; reason: Failure };
+/** instead は、Gemini に失敗して PC 内の検索に切り替えた理由。切り替えていなければ null */
+export type MeaningReply = { ok: true; meaning: number[]; instead: Failure | null } | { ok: false; reason: Failure };
 
 export type Link = "apiKey" | "site" | "github" | "x" | "booth";

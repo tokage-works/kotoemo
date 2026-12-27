@@ -339,12 +339,6 @@ button:disabled {
   margin-top: 12px;
 }
 
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 .row {
   display: flex;
   flex-wrap: wrap;

@@ -5,6 +5,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { ensureModel } from "./model.mjs";
 import { packageInfo, writeNotes } from "./release-info.mjs";
 
 const OUT = join("dist", "release");
@@ -18,7 +19,9 @@ const { version } = packageInfo();
 const run = (command, args, env = {}) =>
   execFileSync(command, args, { stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, ...env } });
 
-// 時間のかかるビルドの前に、足りないものを確かめる。vpk の版は .config/dotnet-tools.json（Cargo.toml の velopack と同じ）
+// 時間のかかるビルドの前に、足りないものを確かめる。PC 内の意味検索に使うモデルは、exe の隣の model/ に入れる。
+const model = await ensureModel();
+// vpk の版は .config/dotnet-tools.json（Cargo.toml の velopack と同じ）
 run("dotnet", ["tool", "restore"]);
 
 // 自動更新の通信に使う aws-lc-sys は C のコードで、ソースの場所（ユーザー名を含む）を exe に残す。
@@ -51,7 +54,8 @@ const work = mkdtempSync(join(tmpdir(), "kotoemo-pack-"));
 try {
   const files = join(work, "files");
   const notes = join(work, "notes.md");
-  mkdirSync(files);
+  mkdirSync(join(files, "model"), { recursive: true });
+  copyFileSync(model, join(files, "model", basename(model)));
   copyFileSync(exe, join(files, "kotoemo.exe"));
   for (const name of ["LICENSE", "THIRD-PARTY-NOTICES.txt"]) copyFileSync(name, join(files, name));
   writeNotes(version, notes);

@@ -1,8 +1,11 @@
 // 本体なしで画面を確かめるための仮の本体。配布物には入らない（vite.config.ts の __MOCK__）。
-// URL の ?demo= で状態を選ぶ: welcome（初回）、offline（意味検索に失敗）、taken（ショートカットを登録できない）、
-// nowhere（入れる先のアプリが無い）、update（新しい版がある。更新は始められない）
+// URL の ?demo= で状態を選ぶ。指定しなければ、キーが無く、PC 内の検索の結果がすぐ返る。
+// 意味検索: gemini（キーがあり、Gemini の返事が少し後で届く）、switched（Gemini に失敗して PC 内の検索に切り替える）、
+// nomodel（キーが無く、PC 内のモデルを読めない）
+// ほか: welcome（初回）、taken（ショートカットを登録できない）、nowhere（入れる先のアプリが無い）、
+// update（新しい版がある。更新は始められない）
 import emojiFile from "../../data/emoji.json";
-import type { Emoji, Settings } from "../app/types";
+import type { Emoji, KeySource, Settings } from "../app/types";
 import type { Host, HostEvent } from "./host";
 
 const demo = new URLSearchParams(location.search).get("demo") ?? "";
@@ -23,6 +26,7 @@ let settings: Settings = {
 };
 let recent = ["✨", "🙏", "👍🏻", "😂", "🎉", "🇯🇵", "❤️"];
 let history = ["クリスマス", "キラキラ", "お疲れさま", "締め切り"];
+let keySource: KeySource = demo === "gemini" || demo === "switched" ? "saved" : "none";
 const seen = new Set<string>();
 const calls: string[] = [];
 let emit: (e: HostEvent) => void = () => {};
@@ -33,7 +37,7 @@ export const mockHost: Host = {
     settings,
     recent,
     history,
-    keySource: "env",
+    keySource,
     build: {
       version: "0.1.0",
       builtAt: 1_782_200_000,
@@ -57,13 +61,18 @@ export const mockHost: Host = {
   },
   async search(query) {
     const words = emojis.flatMap((e, i) => (e.ja === query || e.kwJa.includes(query) ? [i] : []));
-    return { words, meaning: seen.has(query) ? meaning(query) : null };
+    // キーが無ければ PC 内の結果がすぐ返る。キーがあれば、調べたことのある言葉だけがすぐ返る
+    const local = keySource === "none" && demo !== "nomodel";
+    return { words, meaning: local || seen.has(query) ? meaning(query) : null };
   },
   async searchMeaning(query) {
+    calls.push(`meaning ${query}`);
     await wait(120);
-    if (demo === "offline") return { ok: false, reason: "offline" };
+    if (demo === "nomodel") return { ok: false, reason: "model" };
+    // 切り替えた結果は Gemini のものではないので、次も聞き直す
+    if (demo === "switched") return { ok: true, meaning: meaning(query), instead: "offline" };
     seen.add(query);
-    return { ok: true, meaning: meaning(query) };
+    return { ok: true, meaning: meaning(query), instead: null };
   },
   async copy(char, insert) {
     calls.push(`${insert ? "insert" : "copy"} ${char}`);
@@ -79,21 +88,21 @@ export const mockHost: Host = {
   async saveKey(key) {
     calls.push(`key ${key.length}`);
     await wait(100);
+    keySource = "saved";
     return {
       ok: true,
-      keySource: "saved",
-      message: "キーを保存しました。意味検索が使えます",
+      keySource,
+      message: "キーを保存しました。これからは Gemini で検索します",
     };
   },
-  removeKey: async () => ({
-    ok: true,
-    keySource: "none",
-    message: "保存したキーを消しました",
-  }),
+  async removeKey() {
+    keySource = "none";
+    return { ok: true, keySource, message: "保存したキーを消しました" };
+  },
   testKey: async () => ({
     ok: true,
-    keySource: "env",
-    message: "接続できました。意味検索が使えます",
+    keySource,
+    message: "接続できました。Gemini で検索できます",
   }),
   async addHistory(query) {
     history = [query, ...history.filter((h) => h !== query)];

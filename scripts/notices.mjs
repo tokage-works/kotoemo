@@ -59,6 +59,7 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
+// モデルのライセンスは Apache-2.0 で、著作権表示や NOTICE は配られていない。変えた点（8 ビットへの変換）を書く
 const line = "=".repeat(64);
 const extra = [
   ["WebView2Loader（Microsoft）", WEBVIEW2_LICENSE],
@@ -74,13 +75,17 @@ const extra = [
     "Twemoji Country Flags（国旗のフォント。country-flag-emoji-polyfill に含まれる）\n国旗の絵は Twemoji（Copyright Twitter, Inc and other contributors）、CC BY 4.0",
     read("node_modules/country-flag-emoji-polyfill/LICENSE.md"),
   ],
+  [
+    "ruri-v3-30m（名古屋大学。PC 内の意味検索に使うモデル）\nApache License 2.0。全文は上の「Apache License 2.0」と同じ\nhttps://huggingface.co/cl-nagoya/ruri-v3-30m\nONNX 形式の 8 ビットに変換されたもの（https://huggingface.co/onnx-community/ruri-v3-30m-ONNX）を使っている。\n語の一覧と点数は、並べ替えて data/ruri-vocab.bin に入れてある",
+    "",
+  ],
   ["@tauri-apps/api", read("node_modules/@tauri-apps/api/LICENSE-MIT")],
 ];
 const head = "ことえもに含まれる、第三者のソフトウェアとデータのライセンス";
 const text = [head, crates, ...extra.map(([name, body]) => `${line}\n${name}\n\n${body}`)].join("\n\n");
 
 // ほかの節から「上と同じ」と指しているものが、本当にあるか
-for (const need of ["- velopack ", "Unicode License v3"])
+for (const need of ["- velopack ", "Unicode License v3", "Apache License 2.0"])
   if (!crates.includes(need)) throw new Error(`ライセンスの一覧に ${need} がありません`);
 if (new RegExp(`Users[\\\\/]${basename(homedir())}`, "i").test(text)) throw new Error("一覧にホームのパスが入っています");
 writeFileSync(OUT, `${text}\n`);

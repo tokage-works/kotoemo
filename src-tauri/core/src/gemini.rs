@@ -17,6 +17,8 @@ pub enum Failure {
     Quota,
     Offline,
     Server,
+    /// PC 内のモデルを読めないか、動かせない
+    Model,
 }
 
 fn classify(status: u16, body: &str) -> Failure {

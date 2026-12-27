@@ -130,7 +130,7 @@ describe("検索", () => {
     const b = run(a.s, {
       type: "meaningFound",
       request: s.request,
-      reply: { ok: true, meaning: [0, 2, 1] },
+      reply: { ok: true, meaning: [0, 2, 1], instead: null },
     }).s;
     expect(b.base).toBe("results");
     expect(sections(b)[0]?.items.map((x) => x.emoji)).toEqual([2, 0, 1]);
@@ -143,13 +143,13 @@ describe("検索", () => {
     const late = run(second, {
       type: "meaningFound",
       request: first.request,
-      reply: { ok: true, meaning: [1] },
+      reply: { ok: true, meaning: [1], instead: null },
     }).s;
     expect(late).toEqual(second);
     expect(run(second, { type: "debounced", request: first.request }).effects).toEqual([]);
   });
 
-  it("調べたことのある言葉は、Gemini に聞かない", () => {
+  it("返事に意味の近いものが入っていれば（PC 内の検索、調べたことのある言葉）、後から聞かない", () => {
     const s = typed(opened(), "a");
     const r = run(s, found(s.request, [], [1]), {
       type: "debounced",
@@ -168,6 +168,28 @@ describe("検索", () => {
     expect([r.base, r.failure, sections(r)[0]?.items.length]).toEqual(["partial", "offline", 1]);
   });
 
+  it("PC 内の検索に切り替えたら、結果を出したまま理由を覚え、次の入力で忘れる", () => {
+    const s = typed(opened(), "a");
+    const r = run(s, found(s.request, [1]), {
+      type: "meaningFound",
+      request: s.request,
+      reply: { ok: true, meaning: [0], instead: "quota" },
+    }).s;
+    expect([r.base, r.failure, sections(r)[0]?.items.length]).toEqual(["results", "quota", 2]);
+    expect(typed(r, "ab").failure).toBeNull();
+    expect(run(r, { type: "input", text: "" }).s.failure).toBeNull();
+  });
+
+  it("PC 内のモデルを読めなければ、言葉の一致だけを出して理由を覚える", () => {
+    const s = typed(opened({ keySource: "none" }), "a");
+    const r = run(s, found(s.request, [1]), {
+      type: "meaningFound",
+      request: s.request,
+      reply: { ok: false, reason: "model" },
+    }).s;
+    expect([r.base, r.failure, sections(r)[0]?.items.length]).toEqual(["partial", "model", 1]);
+  });
+
   it("先に出したものは、後から届いた結果で動かない", () => {
     expect(mergeResults([3, 1], [1, 2, 3, 0])).toEqual([3, 1, 2, 0]);
   });
@@ -178,7 +200,7 @@ describe("打っている間の表示", () => {
   const meaning = (request: number, list: number[]): Event => ({
     type: "meaningFound",
     request,
-    reply: { ok: true, meaning: list },
+    reply: { ok: true, meaning: list, instead: null },
   });
   const searched = () => {
     const s = typed(opened(), "a");
@@ -463,7 +485,7 @@ describe("肌の色などの違い", () => {
     s = run(s, {
       type: "meaningFound",
       request: s.request,
-      reply: { ok: true, meaning: [0] },
+      reply: { ok: true, meaning: [0], instead: null },
     }).s;
     expect([s.overlay, s.base, sections(s)[0]?.items.length]).toEqual(["variants", "results", 2]);
   });
@@ -565,10 +587,10 @@ describe("初回の案内", () => {
     const s = opened({ settings: { ...settings, welcomed: false } });
     expect(s.overlay).toBe("welcome");
     expect(run(s, { type: "input", text: "a" }).s).toEqual(s);
-    const r = run(s, { type: "welcomeDone", autostart: true, key: " k " });
+    const r = run(s, { type: "welcomeDone", autostart: true });
     expect(r.s.overlay).toBeNull();
     expect(r.s.settings).toMatchObject({ welcomed: true, autostart: true });
-    expect(kinds(r.effects)).toEqual(["saveSettings", "saveKey", "focusSearch"]);
+    expect(kinds(r.effects)).toEqual(["saveSettings", "focusSearch"]);
   });
 });
 

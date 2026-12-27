@@ -23,12 +23,21 @@ export const TONE_NAMES: Record<Tone, { name: string; sample: string }> = {
   dark: { name: "濃い", sample: "👋🏿" },
 };
 
+/** 意味検索ができず、言葉の一致だけになったときの理由 */
 export const FAILURES: Record<Failure, string> = {
-  noKey: "Gemini の API キーが無いので、言葉が一致したものだけを出しています",
   badKey: "Gemini の API キーが使えません。設定で確かめてください",
   quota: "Gemini の利用上限に達したので、言葉が一致したものだけを出しています",
   offline: "Gemini に接続できないので、言葉が一致したものだけを出しています",
   server: "Gemini から結果が返らないので、言葉が一致したものだけを出しています",
+  model: "PC 内の検索が使えないので、言葉が一致したものだけを出しています",
+};
+
+/** Gemini に失敗して、PC 内の検索に切り替えたときの理由 */
+export const SWITCHED: Record<Exclude<Failure, "model">, string> = {
+  badKey: "API キーが使えないので、PC 内の検索に切り替えました。設定で確かめてください",
+  quota: "Gemini の利用上限に達したので、PC 内の検索に切り替えました",
+  offline: "Gemini に接続できないので、PC 内の検索に切り替えました",
+  server: "Gemini から結果が返らないので、PC 内の検索に切り替えました",
 };
 
 /** `Control+Alt+KeyE` を `Ctrl+Alt+E` にする */

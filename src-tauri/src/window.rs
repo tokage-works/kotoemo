@@ -196,6 +196,7 @@ pub fn show(app: &AppHandle, focus: bool) -> tauri::Result<()> {
     if focus {
         to_front(hwnd);
     }
+    app.state::<App>().local.window_shown(true);
     Ok(())
 }
 
@@ -283,6 +284,7 @@ pub fn hide(app: &AppHandle) -> tauri::Result<()> {
     unsafe {
         let _ = ShowWindow(window.hwnd()?, SW_HIDE);
     }
+    app.state::<App>().local.window_shown(false);
     Ok(())
 }
 

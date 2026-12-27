@@ -2,7 +2,7 @@
 import type { Host } from "../host/host";
 import { cellSize, type GridSection } from "../ui/emoji-grid";
 import { RootView } from "../ui/root-view";
-import { FAILURES, GROUPS, shortcutFrom, shortcutLabel, TONE_NAMES } from "./labels";
+import { FAILURES, GROUPS, SWITCHED, shortcutFrom, shortcutLabel, TONE_NAMES } from "./labels";
 import {
   DEBOUNCE_MS,
   type Effect,
@@ -74,8 +74,7 @@ export class Presenter {
         onClearHistory: () => this.send({ type: "historyCleared" }),
       },
       welcome: {
-        onDone: (autostart, key) => this.send({ type: "welcomeDone", autostart, key }),
-        onKeyLink: () => this.send({ type: "linkPressed", link: "apiKey" }),
+        onDone: (autostart) => this.send({ type: "welcomeDone", autostart }),
       },
     });
   }
@@ -373,9 +372,9 @@ export class Presenter {
           checked: s.settings.tone === id,
         })),
         keyText: {
-          none: "キーはまだありません",
-          saved: "保存したキーを使っています",
-          env: "環境変数 GEMINI_API_KEY のキーを使っています",
+          none: "PC の中で検索しています。検索した言葉は外に送りません",
+          saved: "Gemini で検索しています。検索した言葉は Google に送られます",
+          env: "環境変数 GEMINI_API_KEY のキーを使い、Gemini で検索しています（開発版だけ）",
         }[s.keySource],
         keyBusy: s.busy.key,
         canRemoveKey: s.keySource === "saved",
@@ -388,7 +387,6 @@ export class Presenter {
       welcome: {
         open: s.overlay === "welcome",
         shortcut: shortcutLabel(s.settings.shortcut),
-        hasKey: s.keySource !== "none",
         problem: s.settingsMessage?.kind === "error" ? `${s.settingsMessage.text}（始めた後に、設定で変えられます）` : "",
       },
     });
@@ -420,7 +418,10 @@ export class Presenter {
     }
     if (s.overlay === "history") return { kind: "info", text: shownHistory(s)[s.historyIndex] ?? "" };
     // 先頭の結果は自動で選ばれるので、自分で指すまでは理由の方を見せる
-    if (s.base === "partial" && s.failure && !(s.pointed && name)) return { kind: "error", text: FAILURES[s.failure] };
+    if (s.failure && !(s.pointed && name)) {
+      if (s.base === "partial") return { kind: "error", text: FAILURES[s.failure] };
+      if (s.base === "results" && s.failure !== "model") return { kind: "info", text: SWITCHED[s.failure] };
+    }
     if (name) return { kind: "info", text: name };
     if (s.update && s.base === "list") return { kind: "info", text: `新しい版 ${s.update} があります。設定から更新できます` };
     return {

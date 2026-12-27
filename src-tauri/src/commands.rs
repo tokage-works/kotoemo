@@ -18,15 +18,21 @@ pub enum KeySource {
     Env,
 }
 
-/// 設定で入れたキーを優先し、無ければ環境変数を使う
+/// 設定で入れたキー。開発版だけは、無ければ環境変数も見る。配布版で見ると、別の用途でこの変数を置いている人の
+/// 検索した言葉を、知らないうちに Google に送ってしまう
 fn api_key() -> (String, KeySource) {
     if let Some(key) = credentials::read() {
         return (key, KeySource::Saved);
     }
-    match std::env::var("GEMINI_API_KEY") {
-        Ok(key) if !key.trim().is_empty() => (key.trim().to_string(), KeySource::Env),
+    match crate::dev_env("GEMINI_API_KEY") {
+        Some(key) if !key.trim().is_empty() => (key.trim().to_string(), KeySource::Env),
         _ => (String::new(), KeySource::None),
     }
+}
+
+/// キーがあれば Gemini で、無ければ PC 内のモデルで探す
+pub fn uses_gemini() -> bool {
+    api_key().1 != KeySource::None
 }
 
 #[derive(Serialize)]
@@ -116,6 +122,7 @@ pub fn hide_window(app: AppHandle) {
 #[derive(Serialize)]
 pub struct SearchReply {
     words: Vec<usize>,
+    /// 通信せずに分かったときだけ入れる。無ければ、画面が search_meaning を呼ぶ
     meaning: Option<Vec<usize>>,
 }
 
@@ -128,17 +135,30 @@ pub fn search(state: State<'_, App>, query: String) -> SearchReply {
         };
     }
     let cached = state.store().vector(&query);
+    let meaning = match cached {
+        Some(v) => Some(state.vectors.search(&v)),
+        None if uses_gemini() => None,
+        None => state.local.search(&query),
+    };
     SearchReply {
         words: state.words.search(&query),
-        meaning: cached.map(|v| state.vectors.search(&v)),
+        meaning,
     }
 }
 
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum MeaningReply {
-    Found { ok: bool, meaning: Vec<usize> },
-    Failed { ok: bool, reason: Failure },
+    Found {
+        ok: bool,
+        meaning: Vec<usize>,
+        /// Gemini に失敗して、PC 内の検索に切り替えた理由
+        instead: Option<Failure>,
+    },
+    Failed {
+        ok: bool,
+        reason: Failure,
+    },
 }
 
 fn embed(state: &App, key: &str, query: &str) -> Result<Vec<i8>, Failure> {
@@ -173,11 +193,25 @@ fn meaning_of(state: &App, query: &str) -> MeaningReply {
             MeaningReply::Found {
                 ok: true,
                 meaning: state.vectors.search(&v),
+                instead: None,
             }
         }
         Err(reason) => {
-            log::failure("search_meaning", reason);
-            MeaningReply::Failed { ok: false, reason }
+            let instead = (reason != Failure::NoKey).then_some(reason);
+            if instead.is_some() {
+                log::failure("search_meaning", reason);
+            }
+            match state.local.search(query) {
+                Some(meaning) => MeaningReply::Found {
+                    ok: true,
+                    meaning,
+                    instead,
+                },
+                None => MeaningReply::Failed {
+                    ok: false,
+                    reason: Failure::Model,
+                },
+            }
         }
     }
 }
@@ -358,7 +392,7 @@ fn test_and_save(state: &App, key: &str) -> KeyReply {
         return key_reply(false, "キーを保存できませんでした");
     }
     match tested {
-        Ok(_) => key_reply(true, "キーを保存しました。意味検索が使えます"),
+        Ok(_) => key_reply(true, "キーを保存しました。これからは Gemini で検索します"),
         Err(e) => {
             log::failure("test key", e);
             key_reply(true, "キーを保存しました。接続は確かめられませんでした")
@@ -386,12 +420,14 @@ pub async fn test_key(app: AppHandle) -> KeyReply {
 
 fn tested(result: Result<Vec<i8>, Failure>) -> KeyReply {
     match result {
-        Ok(_) => key_reply(true, "接続できました。意味検索が使えます"),
+        Ok(_) => key_reply(true, "接続できました。Gemini で検索できます"),
         Err(Failure::NoKey) => key_reply(false, "キーがまだありません"),
         Err(Failure::BadKey) => key_reply(false, KEY_BAD),
         Err(Failure::Quota) => key_reply(false, "利用上限に達しています。しばらく待ってください"),
         Err(Failure::Offline) => key_reply(false, "Gemini に接続できません。ネットワークを確かめてください"),
-        Err(Failure::Server) => key_reply(false, "Gemini から結果が返りません。しばらく待ってください"),
+        Err(Failure::Server | Failure::Model) => {
+            key_reply(false, "Gemini から結果が返りません。しばらく待ってください")
+        }
     }
 }
 
@@ -547,14 +583,22 @@ mod tests {
         let found = serde_json::to_string(&MeaningReply::Found {
             ok: true,
             meaning: vec![1],
+            instead: None,
+        })
+        .unwrap();
+        let switched = serde_json::to_string(&MeaningReply::Found {
+            ok: true,
+            meaning: vec![1],
+            instead: Some(Failure::Offline),
         })
         .unwrap();
         let failed = serde_json::to_string(&MeaningReply::Failed {
             ok: false,
-            reason: Failure::NoKey,
+            reason: Failure::Model,
         })
         .unwrap();
-        assert_eq!(found, r#"{"ok":true,"meaning":[1]}"#);
-        assert_eq!(failed, r#"{"ok":false,"reason":"noKey"}"#);
+        assert_eq!(found, r#"{"ok":true,"meaning":[1],"instead":null}"#);
+        assert_eq!(switched, r#"{"ok":true,"meaning":[1],"instead":"offline"}"#);
+        assert_eq!(failed, r#"{"ok":false,"reason":"model"}"#);
     }
 }
