@@ -13,6 +13,8 @@ export type HostEvent =
   | { type: "openSettings" }
   | { type: "closeRequested" }
   | { type: "deactivated" }
+  /** フォーカスを取らずに出している間に、Esc が押された */
+  | { type: "escape" }
   | { type: "updateReady"; version: string };
 
 export interface Host {

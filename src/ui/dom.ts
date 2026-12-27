@@ -22,6 +22,8 @@ const ICONS = {
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   close: "M6 6l12 12M18 6L6 18",
   back: "M15 5l-7 7 7 7",
+  minus: "M6 12h12",
+  plus: "M6 12h12M12 6v12",
 } as const;
 
 export function icon(name: keyof typeof ICONS): SVGSVGElement {

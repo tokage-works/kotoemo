@@ -28,6 +28,8 @@ export interface SettingsPanelProps {
   message: Message | null;
   recordMessage: Message | null;
   version: string;
+  /** ビルドの日時とコミット。開発中は空 */
+  built: string;
 }
 
 export interface SettingsPanelEvents {
@@ -50,7 +52,6 @@ export interface SettingsPanelEvents {
 }
 
 const LINKS: [Link, string][] = [
-  ["site", "tokage works"],
   ["github", "GitHub"],
   ["x", "X"],
   ["booth", "BOOTH"],
@@ -92,7 +93,8 @@ export class SettingsPanel {
   private readonly updateNow = button("再起動して更新する");
   private readonly updateRow = el("div", { class: "row", hidden: true }, this.updateText, this.updateNow);
   private readonly updateMessage = el("p", { class: "message", role: "status" });
-  private readonly version = el("p", { class: "note version" });
+  private readonly version = el("p", { class: "version" });
+  private readonly built = el("p", { class: "note version" });
   private open = false;
 
   constructor(on: SettingsPanelEvents) {
@@ -123,7 +125,7 @@ export class SettingsPanel {
         this.tones,
         el("h2", {}, "意味検索"),
         this.keyState,
-        el("p", { class: "note" }, "Gemini の API キーを入れると、関連の強いものがより上に並びます。使えるのは 18 歳以上です"),
+        el("p", { class: "note" }, "Gemini の API キーを入れると、関連の強いものがより上に並びます。"),
         form,
         el("div", { class: "row" }, this.keyTest, this.keyRemove, link),
         this.keyMessage,
@@ -136,12 +138,22 @@ export class SettingsPanel {
         el("div", { class: "row" }, clearRecent, clearHistory),
         this.recordMessage,
         el("h2", {}, "このアプリについて"),
-        this.version,
+        el("div", {}, this.version, this.built),
         this.updateRow,
         this.updateMessage,
         el("label", { class: "check" }, this.checkUpdates, "新しい版を自動で確かめる"),
         el("p", { class: "note" }, "起動した後と 6 時間ごとに、GitHub へ確かめに行きます。検索した言葉は送りません。"),
-        el("div", { class: "row" }, "制作：", ...LINKS.map(([id, text]) => linkButton(text, () => on.onLink(id)))),
+        el(
+          "div",
+          { class: "credits" },
+          el(
+            "span",
+            {},
+            "制作 ",
+            linkButton("tokage works", () => on.onLink("site")),
+          ),
+          ...LINKS.map(([id, text]) => linkButton(text, () => on.onLink(id))),
+        ),
       ),
     );
     this.close.addEventListener("click", () => on.onClose());
@@ -204,6 +216,7 @@ export class SettingsPanel {
     showMessage(this.message, p.message);
     showMessage(this.recordMessage, p.recordMessage);
     setText(this.version, p.version);
+    setText(this.built, p.built);
     if (!this.open) {
       this.open = true;
       this.el.querySelector(".panel-body")?.scrollTo(0, 0);

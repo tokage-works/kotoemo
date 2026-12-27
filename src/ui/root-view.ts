@@ -40,6 +40,7 @@ export interface RootEvents {
   onWidth(width: number): void;
   onOutside(): void;
   onWheel(deltaY: number): void;
+  onZoom(step: 1 | -1): void;
   /** true を返したら、入力欄やブラウザには渡さない */
   onKey(e: KeyboardEvent, onButton: boolean): boolean;
   settings: SettingsPanelEvents;
@@ -57,7 +58,7 @@ export class RootView {
   private readonly empty = el("p", { class: "empty" });
   private readonly history: HistoryMenu;
   private readonly variants: VariantsPopup;
-  private readonly status = new StatusBar();
+  private readonly status: StatusBar;
   private readonly settings: SettingsPanel;
   private readonly welcome: Welcome;
   private searching = false;
@@ -72,6 +73,7 @@ export class RootView {
       onRemove: on.onHistoryRemove,
     });
     this.variants = new VariantsPopup({ onPick: on.onVariantPick });
+    this.status = new StatusBar(on);
     this.settings = new SettingsPanel(on.settings);
     this.welcome = new Welcome(on.welcome);
     this.main = el(

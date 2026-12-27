@@ -101,14 +101,25 @@ describe("窓の開け閉め", () => {
     expect([again.query, again.base]).toEqual(["", "list"]);
   });
 
-  it("Esc は、重ねたもの → 検索欄 → 窓の順に 1 段ずつ戻る", () => {
+  it("Esc は、重ねたものがあれば閉じ、無ければ検索中でも窓を隠す", () => {
     let s = typed(opened({ history: ["a"] }), "a");
     s = run(s, { type: "historyToggled" }).s;
     s = run(s, { type: "escape" }).s;
     expect([s.overlay, s.query]).toEqual([null, "a"]);
-    s = run(s, { type: "escape" }).s;
-    expect([s.base, s.query]).toEqual(["list", ""]);
-    expect(run(s, { type: "escape" }).s.base).toBe("hidden");
+    const r = run(s, { type: "escape" });
+    expect([r.s.base, r.s.query]).toEqual(["hidden", ""]);
+    expect(kinds(r.effects)).toContain("hide");
+  });
+
+  it("フォーカスを取らずに出しているときも、Esc で隠す", () => {
+    const s = run(initialState(init({ settings: { ...settings, insert: true } })), {
+      type: "summoned",
+      visible: false,
+      focused: false,
+    }).s;
+    expect(s.resting).toBe(true);
+    const r = run(s, { type: "escape" });
+    expect([r.s.base, r.s.resting, kinds(r.effects)]).toEqual(["hidden", false, ["hide"]]);
   });
 
   it("隠れている間に遅れて届いた検索の返事は捨てる", () => {
@@ -545,7 +556,7 @@ describe("設定", () => {
     expect(kinds(run(s.s, { type: "closeRequested" }).effects)).toEqual(["pauseShortcut", "hide"]);
   });
 
-  it("大きさは 24〜96 に収まる", () => {
+  it("大きさは 16〜96 に収まり、戻すと 24 になる", () => {
     let s = opened();
     for (let i = 0; i < 20; i++) {
       s = run(s, { type: "zoom", step: 1 }).s;
@@ -557,7 +568,9 @@ describe("設定", () => {
       }).s;
     }
     expect(s.settings.emojiSize).toBe(96);
-    expect(run(s, { type: "zoom", step: 0 }).s.settings.emojiSize).toBe(40);
+    expect(run(s, { type: "zoom", step: 0 }).s.settings.emojiSize).toBe(24);
+    const small = opened({ settings: { ...settings, emojiSize: 16 } });
+    expect(run(small, { type: "zoom", step: -1 }).effects).toEqual([]);
   });
 });
 
@@ -607,7 +620,8 @@ describe("レビューで見つかった動き", () => {
     const removed = run(searched(), { type: "historyToggled" }, { type: "historyPicked", index: 0 }).s;
     const again = run(removed, { type: "found", request: removed.request, reply: { words: [0], meaning: [1] } }).s;
     const gone = run(again, { type: "historyToggled" }, { type: "historyRemoved", index: 0 }, { type: "escape" }).s;
-    expect(run(gone, { type: "escape" }).effects).toEqual([]);
+    expect(kinds(run(gone, { type: "escape" }).effects)).toEqual(["hide"]);
+    expect(run(gone, { type: "input", text: "" }).effects).toEqual([]);
     // 次に検索した言葉は、また残る
     const next = run(gone, { type: "input", text: "b" }).s;
     const found = run(next, { type: "found", request: next.request, reply: { words: [0], meaning: [1] } }).s;

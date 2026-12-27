@@ -56,9 +56,9 @@ impl Default for Settings {
             insert: false,
             check_updates: true,
             tone: Tone::None,
-            emoji_size: 40,
-            width: 560,
-            height: 620,
+            emoji_size: 24,
+            width: 360,
+            height: 413,
             position: None,
             welcomed: false,
         }
@@ -67,7 +67,7 @@ impl Default for Settings {
 
 impl Settings {
     pub fn clamped(mut self) -> Self {
-        self.emoji_size = self.emoji_size.clamp(24, 96);
+        self.emoji_size = self.emoji_size.clamp(16, 96);
         self.width = self.width.clamp(360, 4000);
         self.height = self.height.clamp(320, 4000);
         if self.shortcut.trim().is_empty() {

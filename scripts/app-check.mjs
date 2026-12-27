@@ -214,6 +214,11 @@ try {
   );
   await emit("deactivated");
   check("フォーカス：ほかのアプリが前に出たら、取らない形に戻る", await resting(true));
+  // Esc の登録は人のキーに触るので行わず、押されたという知らせだけを送る
+  await emit("escape");
+  check("フォーカス：取らないまま Esc で隠れる", await shown(false));
+  await emit("summoned", { visible: false, focused: false });
+  await shown(true);
   await click(".search-input");
   check("フォーカス：検索欄を押すと、打てるようになる", await resting(false));
   await emit("deactivated");
@@ -285,6 +290,8 @@ try {
   const searched = async (options, name, body) => {
     ({ pid, page } = await launch(options));
     a = actions(page);
+    // 一覧が描かれてから窓が開くまでに打つと、捨てられる
+    await a.until("document.activeElement.matches('.search-input')");
     await a.type("クリスマス");
     await body(a, () => page.run("document.querySelector('.status-bar').textContent"));
     await page.shot(`${OUT}/${name}.png`);
@@ -320,6 +327,8 @@ try {
       );
       console.log(`    Gemini の結果が出るまで ${Math.round(performance.now() - at)} ms（入力が止まるのを待つ 300 ms を含む）`);
       await x.key("Escape");
+      await page.run("window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'opened', payload: null })");
+      await x.until(`document.querySelector('${GRID} h2')`);
       await x.type("クリスマス");
       x.check("Gemini：2 回目は送らず、すぐ出る", await x.until(many, 280));
       await x.click(".search-bar > .icon-button");

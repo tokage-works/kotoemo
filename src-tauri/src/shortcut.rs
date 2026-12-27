@@ -5,7 +5,7 @@ use serde::Serialize;
 use std::str::FromStr;
 use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Emitter, Wry, plugin::TauriPlugin};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 #[derive(Serialize, Clone)]
 struct Summoned {
@@ -15,11 +15,15 @@ struct Summoned {
 
 pub fn plugin() -> TauriPlugin<Wry> {
     tauri_plugin_global_shortcut::Builder::new()
-        .with_handler(|app, _, event| {
+        .with_handler(|app, pressed, event| {
             // 押したときと離したときの両方で呼ばれる
             if event.state() == ShortcutState::Pressed
                 && let Some(w) = window::main(app)
             {
+                if *pressed == escape() {
+                    let _ = w.emit("escape", ());
+                    return;
+                }
                 let (visible, focused) = window::status(&w);
                 let _ = w.emit("summoned", Summoned { visible, focused });
             }
@@ -38,6 +42,29 @@ fn parse(text: &str) -> Option<Shortcut> {
         .next()
         .is_some_and(|k| k.len() > 1 && k.starts_with('F') && k[1..].parse::<u8>().is_ok());
     (strong || function_key).then_some(s)
+}
+
+fn escape() -> Shortcut {
+    Shortcut::new(None, Code::Escape)
+}
+
+/// 窓をフォーカスを取らずに出している間だけ、Esc を受け取る。その間、Esc は使っているアプリには届かない
+pub fn catch_escape(app: &AppHandle, on: bool) {
+    if dev_env("KOTOEMO_NO_SHORTCUT").is_some() {
+        return;
+    }
+    let manager = app.global_shortcut();
+    if manager.is_registered(escape()) == on {
+        return;
+    }
+    let done = if on {
+        manager.register(escape())
+    } else {
+        manager.unregister(escape())
+    };
+    if done.is_err() {
+        log::event("catch escape failed");
+    }
 }
 
 /// 今の登録を外して、登録し直す

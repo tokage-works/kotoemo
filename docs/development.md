@@ -24,7 +24,7 @@
 
 ビルド先は `%LOCALAPPDATA%\kotoemo\target`。環境変数 `CARGO_TARGET_DIR` で変えられる。モデルは `%LOCALAPPDATA%\kotoemo\model` に置き、`KOTOEMO_MODEL_DIR` で変えられる。
 
-`npm test` と `npm run check:ui` は同時に動かさない。同時に動かすと、`npm test` が失敗することがある。
+`npm test` が「Cannot read properties of undefined」で全部失敗するときは、作業フォルダーのドライブ名を大文字にして（`D:\...`）移動し直す。小文字のままだと、Vitest が動かない。
 
 ## 検索用のデータ
 

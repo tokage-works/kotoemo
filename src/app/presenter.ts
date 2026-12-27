@@ -8,6 +8,8 @@ import {
   type Effect,
   type Event,
   initialState,
+  MAX_SIZE,
+  MIN_SIZE,
   type Section,
   type State,
   sections,
@@ -54,6 +56,7 @@ export class Presenter {
       },
       onOutside: () => this.send({ type: "dismiss" }),
       onWheel: (deltaY) => this.zoomByWheel(deltaY),
+      onZoom: (step) => this.send({ type: "zoom", step }),
       onKey: (k, onButton) => this.key(k, onButton),
       settings: {
         onClose: () => this.send({ type: "settingsToggled" }),
@@ -353,7 +356,11 @@ export class Presenter {
         columns: VARIANT_COLUMNS,
         anchorIndex: s.variants?.anchor ?? -1,
       },
-      status: this.status(list),
+      status: {
+        ...this.status(list),
+        canShrink: s.settings.emojiSize > MIN_SIZE,
+        canGrow: s.settings.emojiSize < MAX_SIZE,
+      },
       settings: {
         open: s.overlay === "settings",
         disabled: s.busy.settings,
@@ -382,7 +389,8 @@ export class Presenter {
         keyMessage: s.keyMessage,
         message: s.settingsMessage,
         recordMessage: s.recordMessage,
-        version: versionText(s.build),
+        version: `ことえも ${s.build.version}${s.build.dev ? "（開発中）" : ""}`,
+        built: builtText(s.build),
       },
       welcome: {
         open: s.overlay === "welcome",
@@ -430,8 +438,8 @@ export class Presenter {
         s.base === "searching"
           ? "意味の近い絵文字を探しています"
           : s.resting
-            ? `クリックで入力、${shortcutLabel(s.settings.shortcut)} で検索、右クリックで肌の色などの違い`
-            : `クリックか Enter で${s.settings.insert ? "入力" : "コピー"}、右クリックで肌の色などの違い`,
+            ? `クリックで入力、${shortcutLabel(s.settings.shortcut)} で検索`
+            : `クリックで${s.settings.insert ? "入力" : "コピー"}、右クリックで肌の色`,
     };
   }
 }
@@ -443,11 +451,11 @@ function activeId(s: State, searching: boolean): string | null {
   return s.selected < 0 ? null : `${searching ? "result" : "emoji"}-${s.selected}`;
 }
 
-function versionText(b: BuildInfo): string {
-  if (b.dev) return `バージョン ${b.version}（開発中）`;
+function builtText(b: BuildInfo): string {
+  if (b.dev) return "";
   const at = new Date(b.builtAt * 1000).toLocaleString("ja-JP", {
     dateStyle: "medium",
     timeStyle: "short",
   });
-  return `バージョン ${b.version}　ビルド ${at}　${b.commit}${b.dirty ? "（未コミットの変更あり）" : ""}`;
+  return `ビルド ${at}（${b.commit}${b.dirty ? "、未コミットの変更あり" : ""}）`;
 }

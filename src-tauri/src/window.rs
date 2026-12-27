@@ -4,7 +4,7 @@
 //! Tauri は窓の性質を 1 つ変えるたびに SW_SHOW で出し直すので、使っているアプリからフォーカスを奪う。
 //! 一部だけ Tauri に頼むと、見えているかの記録がずれて、逆に隠されることがある。
 
-use crate::{App, log};
+use crate::{App, log, shortcut};
 use std::path::Path;
 use tauri::webview::NewWindowResponse;
 use tauri::window::Color;
@@ -196,6 +196,7 @@ pub fn show(app: &AppHandle, focus: bool) -> tauri::Result<()> {
     if focus {
         to_front(hwnd);
     }
+    shortcut::catch_escape(app, !focus);
     app.state::<App>().local.window_shown(true);
     Ok(())
 }
@@ -284,6 +285,7 @@ pub fn hide(app: &AppHandle) -> tauri::Result<()> {
     unsafe {
         let _ = ShowWindow(window.hwnd()?, SW_HIDE);
     }
+    shortcut::catch_escape(app, false);
     app.state::<App>().local.window_shown(false);
     Ok(())
 }

@@ -32,6 +32,11 @@ const open = async (query = "") => {
   await page.open(`${server.url}${query}`, ready);
   await until(`document.querySelector('${GRID} .cell') && !document.fonts.loading`);
 };
+/** 隠してから開き直す */
+const reopen = async () => {
+  await run("window.mock.emit({ type: 'closeRequested' })");
+  await run("window.mock.emit({ type: 'summoned', visible: false, focused: false })");
+};
 /** 横にはみ出した部品と、文字が切れたボタンを探す */
 const overflow = () =>
   run(`[...document.querySelectorAll('.app *')].filter((e) => {
@@ -133,8 +138,9 @@ try {
     await until(`document.querySelectorAll('.history-row').length === ${before - 1}`),
   );
   await key("Escape");
+  check("履歴：Esc で閉じ、検索は残る", (await value()) === "クリスマス" && !(await calls()).slice(-1).includes("hide"));
   await key("Escape");
-  check("Esc で検索語を消す", (await value()) === "" && !(await run("document.querySelector('.section-bar').hidden")));
+  check("検索中：Esc 1 回で隠す", await until("window.mock.calls.includes('hide')"), await calls());
 
   // ---- Gemini の返事を待つ ----
   await open("?demo=gemini");
@@ -144,7 +150,7 @@ try {
     (await until(`document.querySelectorAll('${RESULTS} .cell').length > 40`)) && (await calls()).includes("meaning クリスマス"),
     await calls(),
   );
-  await key("Escape");
+  await reopen();
 
   // ---- 打っている間のちらつき ----
   // 描くたびに、見えている絵文字の数と、作り直した要素の数を記録する
@@ -223,7 +229,7 @@ try {
     (await until("document.querySelector('.variants').hidden")) && (await value()) === "ハート",
     await value(),
   );
-  await key("Escape");
+  await reopen();
 
   // ---- Tab で移ったボタン ----
   await key("Tab");
@@ -240,14 +246,14 @@ try {
   await key("=", { ctrl: true });
   check(
     "大きさ：Ctrl+= で大きくなる",
-    await until(`document.querySelector('${GRID}').style.getPropertyValue('--emoji') === '48px'`),
+    await until(`document.querySelector('${GRID}').style.getPropertyValue('--emoji') === '32px'`),
     await size(),
   );
   await a.wheel(GRID, 120, { ctrl: true });
   await a.wheel(GRID, 120, { ctrl: true });
   check(
     "大きさ：Ctrl+ホイールで小さくなる",
-    await until(`document.querySelector('${GRID}').style.getPropertyValue('--emoji') === '32px'`),
+    await until(`document.querySelector('${GRID}').style.getPropertyValue('--emoji') === '16px'`),
     await size(),
   );
   for (let i = 0; i < 12; i++) await key("=", { ctrl: true });
@@ -261,9 +267,27 @@ try {
   await key("0", { ctrl: true });
   check(
     "大きさ：Ctrl+0 で戻る",
-    await until(`document.querySelector('${GRID}').style.getPropertyValue('--emoji') === '40px'`),
+    await until(`document.querySelector('${GRID}').style.getPropertyValue('--emoji') === '24px'`),
     await size(),
   );
+
+  const zoomButton = (n) => `.status-bar button:nth-of-type(${n})`;
+  await click(zoomButton(2));
+  check(
+    "大きさ：＋を押すと大きくなり、検索欄からカーソルが外れない",
+    (await until(`document.querySelector('${GRID}').style.getPropertyValue('--emoji') === '32px'`)) &&
+      (await run("document.activeElement.matches('.search-input')")),
+    await size(),
+  );
+  await click(zoomButton(1));
+  await click(zoomButton(1));
+  check(
+    "大きさ：−で小さくなり、いちばん小さいと押せない",
+    (await until(`document.querySelector('${GRID}').style.getPropertyValue('--emoji') === '16px'`)) &&
+      (await run(`document.querySelector('${zoomButton(1)}').disabled`)),
+    await size(),
+  );
+  await key("0", { ctrl: true });
 
   // ---- 設定 ----
   let hides = (await calls()).filter((c) => c === "hide").length;
@@ -298,7 +322,10 @@ try {
     [await status(), await calls()],
   );
   await page.shot(`${OUT}/resting.png`);
-  hides++;
+  await run("window.mock.emit({ type: 'escape' })");
+  check("フォーカスを取らずに開いたとき：Esc で隠す", (await calls()).at(-1) === "hide", await calls());
+  await run("window.mock.emit({ type: 'summoned', visible: false, focused: false })");
+  hides += 2;
   await click(".search-input");
   check(
     "フォーカスを取らずに開いたとき：検索欄を押すと打てる",
@@ -415,7 +442,7 @@ try {
     ),
     await status(),
   );
-  await key("Escape");
+  await reopen();
   await type("ぬぬぬぬ");
   check(
     "見つからないとき：そのことを書く",
@@ -440,7 +467,7 @@ try {
   check("更新：新しい版があることを知らせる", (await status()).includes("新しい版 9.9.9"), await status());
   await click(".search-bar > .icon-button");
   await until("!document.querySelector('.panel[aria-label=設定]').hidden");
-  await run("document.querySelector('.version').previousElementSibling.scrollIntoView()");
+  await run("document.querySelector('.version').scrollIntoView()");
   await run("[...document.querySelectorAll('.panel button')].find((b) => b.textContent === '再起動して更新する').click()");
   check(
     "更新：始められないときは、そのことを知らせる",
@@ -477,6 +504,30 @@ try {
     (await until("document.querySelector('.panel[aria-label=初めての設定]').hidden")) &&
       (await run("document.activeElement.matches('.search-input')")),
   );
+
+  // ---- 初めて開くときの大きさ ----
+  await page.size(360, 413);
+  await page.shot(`${OUT}/first-welcome.png`);
+  await open("?demo=switched");
+  await page.shot(`${OUT}/first-list.png`);
+  check(
+    "初めの大きさ：操作の案内が 1 行に収まる",
+    (await run("document.querySelector('.status-text').getBoundingClientRect().height")) < 24,
+    await status(),
+  );
+  await type("クリスマス");
+  await until("document.querySelector('.status-text').textContent.includes('切り替えました')");
+  const cut = () =>
+    run("(() => { const e = document.querySelector('.status-text'); return e.scrollHeight > e.clientHeight; })()");
+  check("初めの大きさ：長い知らせも切れない", !(await cut()), await status());
+  await page.shot(`${OUT}/first-switched.png`);
+  await open("?demo=update");
+  await click(".search-bar > .icon-button");
+  await until("!document.querySelector('.panel[aria-label=設定]').hidden");
+  check("初めの大きさ：設定がはみ出さない", (await overflow()).length === 0, await overflow());
+  await page.shot(`${OUT}/first-settings.png`);
+  await run("document.querySelector('.panel-body').scrollTo(0, 1e6)");
+  await page.shot(`${OUT}/first-about.png`);
 
   // ---- 暗い配色と、いちばん小さい窓 ----
   await page.send("Emulation.setEmulatedMedia", {

@@ -2,9 +2,9 @@
 // 部品はどれも、ここが決めた状態を表示し、操作をここへ届けるだけにする。
 import type { BuildInfo, Emoji, Failure, Init, KeySource, Link, MeaningReply, SearchReply, Settings } from "./types";
 
-export const MIN_SIZE = 24;
+export const MIN_SIZE = 16;
 export const MAX_SIZE = 96;
-export const DEFAULT_SIZE = 40;
+export const DEFAULT_SIZE = 24;
 const SIZE_STEP = 8;
 /** 入力が止まってから Gemini に送るまで（ミリ秒） */
 export const DEBOUNCE_MS = 300;
@@ -671,9 +671,7 @@ function decide(s: State, e: Event): Step {
       return s.overlay === "history" || s.overlay === "variants" ? closeOverlay(s) : [s, none];
     case "escape":
       if (s.capturing) return [{ ...s, capturing: false }, [{ type: "pauseShortcut", paused: false }]];
-      if (s.overlay) return closeOverlay(s);
-      if (s.query) return search(s, "");
-      return hide(s);
+      return s.overlay ? closeOverlay(s) : hide(s);
 
     case "zoom": {
       const size = e.step === 0 ? DEFAULT_SIZE : s.settings.emojiSize + e.step * SIZE_STEP;

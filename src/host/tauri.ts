@@ -11,6 +11,7 @@ export const tauriHost: Host = {
       listen("open-settings", () => on({ type: "openSettings" })),
       listen("close-requested", () => on({ type: "closeRequested" })),
       listen("deactivated", () => on({ type: "deactivated" })),
+      listen("escape", () => on({ type: "escape" })),
       listen<string>("update-ready", (e) => on({ type: "updateReady", version: e.payload })),
     ]);
   },

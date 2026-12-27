@@ -18,9 +18,9 @@ let settings: Settings = {
   insert: false,
   checkUpdates: true,
   tone: "none",
-  emojiSize: 40,
-  width: 560,
-  height: 620,
+  emojiSize: 24,
+  width: 360,
+  height: 413,
   position: null,
   welcomed: demo !== "welcome",
 };

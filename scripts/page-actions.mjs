@@ -51,6 +51,7 @@ export function actions(page) {
     type: (text) => page.send("Input.insertText", { text }),
     async point(selector) {
       const at = await page.run(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null;
+        e.scrollIntoView({ block: "nearest" });
         const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
       if (!at) throw new Error(`${selector} が見つからない`);
       return at;
