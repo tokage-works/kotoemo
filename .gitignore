@@ -11,3 +11,8 @@ src-tauri/target/
 target/
 src-tauri/gen/
 data/cache/
+# 手元だけのメモと、告知用の画像と文章
+*.local.md
+CLAUDE.local.md
+.claude/
+promo/

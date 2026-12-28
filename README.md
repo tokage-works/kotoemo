@@ -4,6 +4,10 @@
 
 ![「クリスマス」と検索した「ことえも」の画面。サンタクロースやツリーに続いて、関連する絵文字が並んでいる](docs/images/screenshot.png)
 
+## Web 版
+
+ブラウザで使える [Web 版](https://tokage-lab.com/app/kotoemo/)もある。インストールは要らず、スマートフォンでも使える。ショートカットですぐ開くことと、使っているアプリに直接入れることは、この Windows 版でできる。
+
 ## 入れ方
 
 Windows 11（x64）で動く。[Releases](https://github.com/tokage-works/kotoemo/releases/latest) から、どちらか 1 つを取る。
