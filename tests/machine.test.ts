@@ -112,11 +112,7 @@ describe("窓の開け閉め", () => {
   });
 
   it("フォーカスを取らずに出しているときも、Esc で隠す", () => {
-    const s = run(initialState(init({ settings: { ...settings, insert: true } })), {
-      type: "summoned",
-      visible: false,
-      focused: false,
-    }).s;
+    const s = run(opened({ settings: { ...settings, insert: true } }), { type: "deactivated" }).s;
     expect(s.resting).toBe(true);
     const r = run(s, { type: "escape" });
     expect([r.s.base, r.s.resting, kinds(r.effects)]).toEqual(["hidden", false, ["hide"]]);
@@ -366,43 +362,45 @@ describe("カーソルのある所に入れる", () => {
   });
 });
 
-describe("フォーカスを取らずに開く", () => {
+describe("フォーカスを使っているアプリに返す", () => {
   const inserting = { settings: { ...settings, insert: true } };
   const rest: Effect = { type: "show", focus: false };
   const front: Effect = { type: "show", focus: true };
   const again: Event = { type: "summoned", visible: true, focused: false };
+  /** 絵文字を入れた後のように、操作が使っているアプリに戻った状態 */
+  const rested = (over: Partial<Init> = {}) => run(opened({ ...inserting, ...over }), { type: "deactivated" }).s;
 
-  it("ショートカットの 1 回目は取らずに開き、2 回目で検索欄に移り、3 回目で隠す", () => {
-    const first = run(initialState(init(inserting)), summoned);
-    expect([first.s.resting, first.effects]).toEqual([true, [rest]]);
-    const second = run(first.s, again);
-    expect([second.s.resting, second.effects]).toEqual([false, [front, { type: "focusSearch", select: true }]]);
-    expect(kinds(run(second.s, { type: "summoned", visible: true, focused: true }).effects)).toEqual(["hide"]);
+  it("設定がオンでもオフでも、どこから開いても、すぐ検索欄に打てる", () => {
+    for (const over of [{}, inserting])
+      for (const from of [summoned, { type: "opened" } as const]) {
+        const r = run(initialState(init(over)), from);
+        expect([r.s.resting, r.effects]).toEqual([false, [front, { type: "focusSearch", select: false }]]);
+      }
   });
 
-  it("設定がオフのときと、初回の案内と、通知領域から開いたときは取る", () => {
-    expect(opened().resting).toBe(false);
-    expect(opened({ settings: { ...inserting.settings, welcomed: false } }).resting).toBe(false);
-    const tray = run(initialState(init(inserting)), { type: "opened" });
-    expect(tray.effects).toEqual([front, { type: "focusSearch", select: false }]);
+  it("操作中のショートカットは隠し、返した後のショートカットは検索欄に戻る", () => {
+    const pressed: Event = { type: "summoned", visible: true, focused: true };
+    expect(kinds(run(opened(inserting), pressed).effects)).toEqual(["hide"]);
+    const back = run(rested(), again);
+    expect([back.s.resting, back.effects]).toEqual([false, [front, { type: "focusSearch", select: true }]]);
   });
 
   it("検索欄を押すか、設定を開くと取る", () => {
-    const s = opened(inserting);
+    const s = rested();
     expect(run(s, { type: "searchPressed" }).effects).toEqual([front, { type: "focusSearch", select: false }]);
     const panel = run(s, { type: "settingsToggled" });
     expect([panel.s.resting, panel.effects]).toEqual([false, [front]]);
   });
 
   it("取っていないときは、選んだり閉じたりしても検索欄にカーソルを入れない", () => {
-    const s = opened({ ...inserting, history: ["a"] });
+    const s = rested({ history: ["a"] });
     expect(run(s, { type: "historyToggled" }, { type: "dismiss" }).effects).toEqual([]);
     const picked = run(s, { type: "variants", index: 1 }, { type: "pickVariant", index: 1, close: false });
     expect(kinds(picked.effects)).toEqual(["copy"]);
   });
 
   it("ほかのアプリが前に出たら、取らない形に戻る。検索の途中なら言葉は残す", () => {
-    const s = typed(run(opened(inserting), again).s, "a");
+    const s = typed(opened(inserting), "a");
     const left = run(s, { type: "deactivated" });
     expect([left.s.resting, left.s.query, left.effects]).toEqual([true, "a", [rest]]);
     expect(run(left.s, { type: "deactivated" }).effects).toEqual([]);

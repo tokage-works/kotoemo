@@ -208,21 +208,28 @@ try {
   await shown(false);
   await emit("summoned", { visible: false, focused: false });
   check(
-    "フォーカス：ショートカットの 1 回目は、取らない窓として開く",
-    (await shown(true)) && (await resting(true)) && !(await run("document.activeElement.matches('.search-input')")),
+    "フォーカス：ショートカットで開くと、すぐ打てる",
+    (await shown(true)) && (await resting(false)) && (await run("document.activeElement.matches('.search-input')")),
+  );
+  await emit("deactivated");
+  check(
+    "フォーカス：ほかのアプリが前に出たら、取らない形になる",
+    (await resting(true)) && !(await run("document.activeElement.matches('.search-input')")),
   );
   await emit("summoned", { visible: true, focused: false });
   check(
-    "フォーカス：2 回目で、打てるようになる",
+    "フォーカス：その後のショートカットで、また打てる",
     (await resting(false)) && (await run("document.activeElement.matches('.search-input')")),
   );
   await emit("deactivated");
-  check("フォーカス：ほかのアプリが前に出たら、取らない形に戻る", await resting(true));
+  await resting(true);
   // Esc の登録は人のキーに触るので行わず、押されたという知らせだけを送る
   await emit("escape");
   check("フォーカス：取らないまま Esc で隠れる", await shown(false));
   await emit("summoned", { visible: false, focused: false });
   await shown(true);
+  await emit("deactivated");
+  await resting(true);
   await click(".search-input");
   check("フォーカス：検索欄を押すと、打てるようになる", await resting(false));
   await emit("deactivated");

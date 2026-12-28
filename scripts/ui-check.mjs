@@ -371,7 +371,13 @@ try {
   await run("window.mock.emit({ type: 'closeRequested' })");
   await run("window.mock.emit({ type: 'summoned', visible: false, focused: false })");
   check(
-    "フォーカスを取らずに開いたとき：カーソルを出さず、検索のしかたを知らせる",
+    "カーソルのある所に入れる：ショートカットで開くと、すぐ検索欄に打てる",
+    (await until("document.activeElement.matches('.search-input')")) && (await calls()).at(-1) === "show",
+    await calls(),
+  );
+  await run("window.mock.emit({ type: 'deactivated' })");
+  check(
+    "フォーカスを返したとき：カーソルを出さず、検索のしかたを知らせる",
     (await until("document.querySelector('.status-bar').textContent.includes('Ctrl+Alt+E で検索')")) &&
       !(await run("document.activeElement.matches('.search-input')")) &&
       (await calls()).at(-1) === "rest",
@@ -379,12 +385,13 @@ try {
   );
   await page.shot(`${OUT}/resting.png`);
   await run("window.mock.emit({ type: 'escape' })");
-  check("フォーカスを取らずに開いたとき：Esc で隠す", (await calls()).at(-1) === "hide", await calls());
+  check("フォーカスを返したとき：Esc で隠す", (await calls()).at(-1) === "hide", await calls());
   await run("window.mock.emit({ type: 'summoned', visible: false, focused: false })");
+  await run("window.mock.emit({ type: 'deactivated' })");
   hides += 2;
   await click(".search-input");
   check(
-    "フォーカスを取らずに開いたとき：検索欄を押すと打てる",
+    "フォーカスを返したとき：検索欄を押すと打てる",
     (await until("document.activeElement.matches('.search-input')")) && (await calls()).at(-1) === "show",
     await calls(),
   );

@@ -16,7 +16,7 @@ use tauri::{
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GWL_EXSTYLE, GetForegroundWindow, GetWindowLongPtrW, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, SW_HIDE,
+    GWL_EXSTYLE, GetForegroundWindow, GetWindowLongPtrW, HWND_NOTOPMOST, HWND_TOPMOST, SW_HIDE,
     SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow, SetWindowLongPtrW,
     SetWindowPos, ShowWindow, WS_EX_NOACTIVATE,
 };
@@ -187,10 +187,6 @@ pub fn show(app: &AppHandle, focus: bool) -> tauri::Result<()> {
         // SAFETY: 自分の窓を渡すだけ
         unsafe {
             let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-        }
-        if !focus {
-            // 「常に手前」を切っていても、使っているアプリの裏に開かないように
-            order(hwnd, HWND_TOP);
         }
     }
     if focus {

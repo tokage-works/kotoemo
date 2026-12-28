@@ -81,8 +81,8 @@ export interface State {
   /** 今の検索結果の中で、絵文字を指したか */
   pointed: boolean;
   /**
-   * フォーカスを取らずに出しているか。使っているアプリにカーソルが残り、キー入力は届かない。
-   * 「カーソルのある所に入れる」がオンのときだけ使う
+   * フォーカスを取らずに出しているか。使っているアプリにカーソルがあり、キー入力は届かない。
+   * 「カーソルのある所に入れる」がオンのとき、絵文字を入れた後や、ほかのアプリに移った後にこうなる
    */
   resting: boolean;
   /** ダウンロードまで済んだ新しい版 */
@@ -392,19 +392,16 @@ function activate(s: State, select: boolean): Step {
   return [{ ...s, resting: false }, [show, { type: "focusSearch", select }]];
 }
 
-function open(s: State, resting = false): Step {
+function open(s: State): Step {
   return [
     {
       ...toList(s),
-      resting,
+      resting: false,
       overlay: s.settings.welcomed ? null : "welcome",
       shownRecent: s.recent,
       visit: s.visit + 1,
     },
-    [
-      { type: "show", focus: !resting },
-      { type: "focusSearch", select: false },
-    ],
+    [show, { type: "focusSearch", select: false }],
   ];
 }
 
@@ -529,7 +526,7 @@ function decide(s: State, e: Event): Step {
 
   switch (e.type) {
     case "summoned":
-      if (!e.visible || s.base === "hidden") return open(s, s.settings.insert && s.settings.welcomed);
+      if (!e.visible || s.base === "hidden") return open(s);
       return e.focused ? hide(s) : activate(s, s.overlay === null);
     case "opened":
       return s.base === "hidden" ? open(s) : [{ ...s, resting: false }, [show]];
