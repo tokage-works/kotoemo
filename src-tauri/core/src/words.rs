@@ -1,10 +1,14 @@
 //! 言葉の一致（docs/spec.md 6.1）。名前・キーワードの全体か先頭が合うものを、PC の中だけで探す。
 
 use crate::catalog::Catalog;
+use std::collections::HashMap;
+use std::sync::Arc;
 use unicode_normalization::UnicodeNormalization;
 
-/// 先頭だけが合うものは、入力の途中で大量に出るので数を絞る
-const MAX_PREFIX: usize = 40;
+/// 先頭だけが合うものは、入力の途中で大量に出るので数を絞る。残りは意味の近さに任せる
+const MAX_PREFIX: usize = 10;
+/// 辞書の言葉と全体が合ったときに、先に出す絵文字の数。残りは意味の近さに任せる
+const MAX_PHRASE: usize = 8;
 
 /// ひらがなとカタカナ、全角と半角、大文字と小文字、空白の数の違いをなくす
 pub fn normalize(s: &str) -> String {
@@ -33,12 +37,24 @@ struct Entry {
 
 pub struct WordIndex {
     entries: Vec<Entry>,
+    /// 書き方の違いも含めた辞書の言葉
+    phrases: HashMap<String, Meaning>,
+}
+
+struct Meaning {
+    /// 普通の言葉の見出しか。俗語と別名は、普通の言葉と同じ書き方で意味が違うことがある
+    plain: bool,
+    /// 合う順の、絵文字の番号
+    emojis: Arc<[u16]>,
 }
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum Rank {
     Name,
     Keyword,
+    /// 俗語と同じ書き方の、普通の言葉
+    Plain(usize),
+    Phrase(usize),
     Word(usize),
     NamePrefix,
     KeywordPrefix,
@@ -57,7 +73,20 @@ impl WordIndex {
                 words: d.as_ref().map(|d| norm(&d.words)).unwrap_or_default(),
             })
             .collect();
-        Self { entries }
+        // 同じ書き方が重なれば、見出しの言葉を優先する
+        let heads = catalog.phrases.iter().map(|p| (&p.word, p, !p.slang));
+        let aliases = catalog
+            .phrases
+            .iter()
+            .flat_map(|p| p.alias.iter().map(move |a| (a, p, false)));
+        let mut phrases = HashMap::new();
+        for (word, p, plain) in heads.chain(aliases) {
+            phrases.entry(normalize(word)).or_insert_with(|| Meaning {
+                plain,
+                emojis: p.emojis.clone(),
+            });
+        }
+        Self { entries, phrases }
     }
 
     /// 一致の強い順の、絵文字の番号
@@ -67,11 +96,22 @@ impl WordIndex {
             return Vec::new();
         }
         let prefix_ok = q.chars().count() >= 2;
-        let rank = |e: &Entry| {
+        let phrase = self.phrases.get(&q);
+        let rank = |number: usize, e: &Entry| {
             if e.names.contains(&q) {
                 Some(Rank::Name)
             } else if e.keywords.contains(&q) {
                 Some(Rank::Keyword)
+            } else if let Some(p) = phrase {
+                // 辞書の絵文字は合う順に選んであるので、普通の言葉なら、説明文の言葉や先頭の一致は混ぜない
+                let word = e.words.iter().position(|w| !p.plain && *w == q);
+                let place = || {
+                    p.emojis
+                        .iter()
+                        .take(MAX_PHRASE)
+                        .position(|i| usize::from(*i) == number)
+                };
+                word.map(Rank::Plain).or_else(|| place().map(Rank::Phrase))
             } else if let Some(i) = e.words.iter().position(|w| *w == q) {
                 Some(Rank::Word(i))
             } else if prefix_ok && e.names.iter().any(|n| n.starts_with(&q)) {
@@ -86,7 +126,7 @@ impl WordIndex {
             .entries
             .iter()
             .enumerate()
-            .filter_map(|(i, e)| rank(e).map(|r| (r, i)))
+            .filter_map(|(i, e)| rank(i, e).map(|r| (r, i)))
             .collect();
         hits.sort();
         let exact = hits.iter().take_while(|(r, _)| *r < Rank::NamePrefix).count();
@@ -125,6 +165,28 @@ mod tests {
         assert!(chars("Christmas").contains(&"🎄".to_string()));
         assert_eq!(chars("日本")[0], "🇯🇵");
         assert_eq!(chars("japan")[0], "🇯🇵");
+    }
+
+    #[test]
+    fn slang_finds_what_it_means_in_any_spelling() {
+        let c = Catalog::embedded();
+        let p = c.phrase("二日酔い").unwrap();
+        let first = &c.emojis[usize::from(p.emojis[0])].char;
+        assert!(chars("二日酔い").contains(first));
+        assert_eq!(chars("フツカヨイ"), chars("ふつかよい"));
+        for p in &c.phrases {
+            assert!(p.emojis.len() >= 10, "{} の絵文字が少ない", p.word);
+        }
+    }
+
+    #[test]
+    fn slang_does_not_hide_the_plain_meaning() {
+        for (query, char) in [("とり", "🐦"), ("バックアップ", "💾"), ("現場", "👷")] {
+            assert!(
+                chars(query)[..8].contains(&char.to_string()),
+                "{query} で {char} が出ない"
+            );
+        }
     }
 
     #[test]

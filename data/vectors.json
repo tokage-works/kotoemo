@@ -2,6 +2,7 @@
   "model": "gemini-embedding-2",
   "dim": 1536,
   "query": "task: sentence similarity | query: 「{}」に関連する、または雰囲気の合う絵文字",
+  "scale": 432,
   "chars": [
     "😀",
     "😃",

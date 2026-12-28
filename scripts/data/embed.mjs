@@ -1,5 +1,5 @@
-// 説明文から絵文字のベクトルを作り、data/vectors.bin と data/vectors.json に書く（docs/spec.md 6.3、6.4）。
-// 説明が変わった絵文字だけを作り直す。使い方: npm run data:embed
+// 説明文から絵文字のベクトルを作り、data/vectors.* に書く。言葉の辞書のベクトルは data/phrase-vectors.* に書く（docs/spec.md 6.3、6.4）。
+// 説明が変わった絵文字と、新しい言葉だけを作り直す。使い方: npm run data:embed
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { call, pool } from "./gemini.mjs";
@@ -11,6 +11,8 @@ const QUERY = "task: sentence similarity | query: 「{}」に関連する、ま�
 const WEIGHTS = [1, 1, 0.7];
 /** 8 ビットに縮めるときの倍率。全部の絵文字で同じにする。理由は combine に書いた */
 const SCALE = 160;
+/** 言葉の辞書は数が多いので、前の方の次元だけを使う。1536 次元と比べて、質は変わらなかった */
+const PHRASE_DIM = 512;
 const BATCH = 99;
 
 const { emojis } = JSON.parse(readFileSync("data/emoji.json", "utf8"));
@@ -56,6 +58,12 @@ await pool(batches, 16, async (batch) => {
   });
 });
 
+/** 向きだけを使うものは、いちばん大きな成分を 127 にして縮める */
+function shrink(values) {
+  const max = Math.max(...values.map(Math.abs));
+  return Buffer.from(Int8Array.from(values, (x) => Math.round((x / max) * 127)).buffer);
+}
+
 let clipped = 0;
 /**
  * 重みを付けて足し、8 ビットに縮める。足した後の長さはそろえない。
@@ -78,11 +86,43 @@ const meta = {
   model: MODEL,
   dim: DIM,
   query: QUERY,
+  scale: SCALE * WEIGHTS.reduce((s, w) => s + w),
   chars: items.map((x) => x.char),
   hashes: items.map((x) => x.hash),
 };
 writeFileSync("data/vectors.json", `${JSON.stringify(meta)}\n`);
 console.log(`${items.length} 個のうち ${todo.length} 個を作り直しました。上限で切った成分 ${clipped} 個`);
+
+// ---- 言葉の辞書（data/phrases.json） ----
+
+const phraseMeta = { model: MODEL, query: QUERY, dim: PHRASE_DIM };
+const phraseRows = new Map();
+if (existsSync("data/phrase-vectors.json")) {
+  const { words, ...rest } = JSON.parse(readFileSync("data/phrase-vectors.json", "utf8"));
+  const bin = readFileSync("data/phrase-vectors.bin");
+  if (JSON.stringify(rest) === JSON.stringify(phraseMeta))
+    for (const [i, w] of words.entries()) phraseRows.set(w, bin.subarray(i * PHRASE_DIM, (i + 1) * PHRASE_DIM));
+}
+const words = Object.keys(JSON.parse(readFileSync("data/phrases.json", "utf8")));
+const newWords = words.filter((w) => !phraseRows.has(w));
+const wordBatches = Array.from({ length: Math.ceil(newWords.length / BATCH) }, (_, i) =>
+  newWords.slice(i * BATCH, (i + 1) * BATCH),
+);
+await pool(wordBatches, 16, async (batch) => {
+  const res = await call(MODEL, "batchEmbedContents", {
+    requests: batch.map((word) => ({
+      model: `models/${MODEL}`,
+      content: { parts: [{ text: QUERY.replace("{}", word) }] },
+      outputDimensionality: DIM,
+    })),
+  });
+  res.embeddings.forEach(({ values }, i) => {
+    phraseRows.set(batch[i], shrink(values.slice(0, PHRASE_DIM)));
+  });
+});
+writeFileSync("data/phrase-vectors.bin", Buffer.concat(words.map((w) => phraseRows.get(w))));
+writeFileSync("data/phrase-vectors.json", `${JSON.stringify({ ...phraseMeta, words })}\n`);
+console.log(`辞書の言葉 ${words.length} 個のうち ${newWords.length} 個を作り直しました`);
 
 // ---- 題材に似合う色（data/colors.json） ----
 
@@ -112,8 +152,7 @@ await pool(colorBatches, 4, async (batch, b) => {
     })),
   });
   res.embeddings.forEach(({ values }, i) => {
-    const max = Math.max(...values.map(Math.abs));
-    colorVectors[b * BATCH + i] = Buffer.from(Int8Array.from(values, (x) => Math.round((x / max) * 127)).buffer);
+    colorVectors[b * BATCH + i] = shrink(values);
   });
 });
 writeFileSync("data/color-vectors.bin", Buffer.concat(colorVectors));

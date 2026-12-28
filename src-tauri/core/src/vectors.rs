@@ -1,6 +1,7 @@
 //! 意味の近さ（docs/spec.md 6.3、6.4）。絵文字のベクトルは 8 ビットに縮めて同梱する。
 
 use crate::catalog::Catalog;
+use crate::phrases::{Phrases, length};
 use serde::Deserialize;
 
 /// 意味が近いものを出す数
@@ -11,6 +12,8 @@ pub const MAX_RESULTS: usize = 60;
 const SAME_THEME: f64 = 0.94;
 /// 似合う色の丸とハートを差し込む場所。直接の連想より後ろに置く
 const COLOR_AT: usize = 24;
+/// 言葉の辞書の点の重み
+const PHRASE_WEIGHT: f64 = 0.4;
 
 /// 「クリスマスなら赤と緑」のような、題材と、似合う色の絵文字（data/colors.json）
 #[derive(Deserialize)]
@@ -98,7 +101,18 @@ pub struct Meta {
     pub dim: usize,
     /// 入力した言葉をベクトルにするときの文。`{}` に言葉が入る
     pub query: String,
+    /// 向きの近さ 1.0 を、8 ビットのいくつにしたか
+    pub scale: f64,
     pub chars: Vec<String>,
+}
+
+/// 言葉の辞書のベクトルの説明（data/phrase-vectors.json）
+#[derive(Deserialize)]
+struct PhraseMeta {
+    model: String,
+    query: String,
+    dim: usize,
+    words: Vec<String>,
 }
 
 pub struct VectorIndex {
@@ -106,6 +120,7 @@ pub struct VectorIndex {
     data: Vec<i8>,
     /// ベクトルの並び → 絵文字の番号
     emoji: Vec<usize>,
+    phrases: Phrases,
     themes: Themes,
 }
 
@@ -122,6 +137,8 @@ impl VectorIndex {
     pub fn parse(
         meta_json: &str,
         bytes: &[u8],
+        phrase_meta: &str,
+        phrase_bytes: &'static [u8],
         theme_bytes: &[u8],
         catalog: &Catalog,
     ) -> Result<Self, String> {
@@ -138,12 +155,18 @@ impl VectorIndex {
                     .ok_or_else(|| format!("一覧に無い絵文字のベクトルがある: {c}"))
             })
             .collect::<Result<Vec<_>, _>>()?;
+        let p: PhraseMeta = serde_json::from_str(phrase_meta).map_err(|e| e.to_string())?;
+        if p.model != meta.model || p.query != meta.query || p.dim > meta.dim {
+            return Err("辞書の言葉のベクトルの作り方が合わない".into());
+        }
+        let phrases = Phrases::parse(p.words.iter().map(String::as_str), p.dim, phrase_bytes, catalog)?;
         let data: Vec<i8> = bytes.iter().map(|b| *b as i8).collect();
         let themes = Themes::parse(theme_bytes, meta.dim, SAME_THEME, catalog)?;
         Ok(Self {
             meta,
             data,
             emoji,
+            phrases,
             themes,
         })
     }
@@ -152,23 +175,30 @@ impl VectorIndex {
         Self::parse(
             include_str!("../../../data/vectors.json"),
             include_bytes!("../../../data/vectors.bin"),
+            include_str!("../../../data/phrase-vectors.json"),
+            include_bytes!("../../../data/phrase-vectors.bin"),
             include_bytes!("../../../data/color-vectors.bin"),
             catalog,
         )
         .expect("同梱したベクトルが読めない")
     }
 
-    /// 近い順の、絵文字の番号。次元数の違うベクトルは比べない。
+    /// 近い順の、絵文字の番号。説明文との近さに、言葉の辞書の点を足す。次元数の違うベクトルは比べない。
     /// 絵文字の側の長さは、説明どうしの向きがそろっているほど長く、わざとそろえていない（scripts/data/embed.mjs）
     pub fn search(&self, query: &[i8]) -> Vec<usize> {
         if query.len() != self.meta.dim {
             return Vec::new();
         }
+        let points = self.phrases.points(query);
+        let unit = self.meta.scale * length(query);
         let scored = self
             .data
             .chunks_exact(self.meta.dim)
             .zip(&self.emoji)
-            .map(|(v, e)| (f64::from(dot(query, v.iter().copied())), *e))
+            .map(|(v, e)| {
+                let near = f64::from(dot(query, v.iter().copied())) / unit;
+                (near + PHRASE_WEIGHT * points[*e], *e)
+            })
             .collect();
         ranked(scored, self.themes.find(query))
     }
@@ -197,8 +227,20 @@ mod tests {
         let v = VectorIndex::embedded(&c);
         for i in [0, 100, 700] {
             let own = &v.data[i * v.meta.dim..(i + 1) * v.meta.dim];
-            assert!(v.search(own)[..3].contains(&v.emoji[i]));
+            // 辞書の点も足すので、よく似た絵文字が先に来ることがある
+            assert!(v.search(own)[..10].contains(&v.emoji[i]));
         }
+    }
+
+    #[test]
+    fn every_phrase_has_a_vector() {
+        let meta: PhraseMeta =
+            serde_json::from_str(include_str!("../../../data/phrase-vectors.json")).unwrap();
+        let mut words = meta.words;
+        words.sort();
+        let all: Vec<String> = Catalog::embedded().phrases.into_iter().map(|p| p.word).collect();
+        assert_eq!(words.len(), all.len(), "npm run data:embed で作り直す");
+        assert_eq!(words, all, "npm run data:embed で作り直す");
     }
 
     #[test]

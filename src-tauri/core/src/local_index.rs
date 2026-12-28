@@ -3,6 +3,7 @@
 
 use crate::catalog::Catalog;
 use crate::local::{DIM, FILE};
+use crate::phrases::{Phrases, length};
 use crate::vectors::{Themes, dot, quantize, ranked};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -13,6 +14,8 @@ pub const WEIGHTS: [f32; 3] = [1.0, 1.0, 0.7];
 const NEAR_WORDS: usize = 3;
 /// 入力した言葉が、色の題材と同じ話だとみなす近さ
 const SAME_THEME: f64 = 0.94;
+/// 言葉の辞書の点の重み
+const PHRASE_WEIGHT: f64 = 0.8;
 
 #[derive(Serialize, Deserialize)]
 pub struct Meta {
@@ -35,6 +38,7 @@ pub struct LocalIndex {
     word_scale: f64,
     text_data: &'static [u8],
     word_data: &'static [u8],
+    phrases: Phrases,
     themes: Themes,
 }
 
@@ -48,7 +52,7 @@ impl LocalIndex {
         .expect("同梱した PC 内の検索のデータが読めない")
     }
 
-    /// `bytes` は、絵文字、言葉、色の題材の順に並ぶ
+    /// `bytes` は、絵文字、言葉、辞書の言葉、色の題材の順に並ぶ
     fn parse(meta: &str, bytes: &'static [u8], catalog: &Catalog) -> Result<Self, String> {
         let meta: Meta = serde_json::from_str(meta).map_err(|e| e.to_string())?;
         if meta.model != FILE || meta.words.len() != meta.chars.len() {
@@ -66,11 +70,14 @@ impl LocalIndex {
         let count = meta.words.iter().flatten().max().map_or(0, |i| i + 1);
         let texts = emoji.len() * DIM;
         let words = count * DIM;
-        if bytes.len() < texts + words || meta.words.iter().any(Vec::is_empty) {
+        let phrases = catalog.phrases.len() * DIM;
+        if bytes.len() < texts + words + phrases || meta.words.iter().any(Vec::is_empty) {
             return Err("ベクトルの数と大きさが合わない".into());
         }
         let (text_data, rest) = bytes.split_at(texts);
-        let (word_data, theme_data) = rest.split_at(words);
+        let (word_data, rest) = rest.split_at(words);
+        let (phrase_data, theme_data) = rest.split_at(phrases);
+        let names = catalog.phrases.iter().map(|p| p.word.as_str());
         Ok(Self {
             emoji,
             words: meta.words,
@@ -78,21 +85,24 @@ impl LocalIndex {
             word_scale: meta.word_scale.into(),
             text_data,
             word_data,
+            phrases: Phrases::parse(names, DIM, phrase_data, catalog)?,
             themes: Themes::parse(theme_data, DIM, SAME_THEME, catalog)?,
         })
     }
 
-    /// 近い順の、絵文字の番号。説明文との近さに、その絵文字の言葉のうち近いものとの近さを足す
+    /// 近い順の、絵文字の番号。説明文との近さに、その絵文字の言葉のうち近いものとの近さと、言葉の辞書の点を足す
     pub fn search(&self, query: &[f32]) -> Vec<usize> {
         if query.len() != DIM {
             return Vec::new();
         }
         let query = quantize(query);
+        let size = length(&query);
+        let points = self.phrases.points(&query);
         let near = |data: &[u8], scale: f64| -> Vec<f64> {
             data.as_chunks::<DIM>()
                 .0
                 .iter()
-                .map(|v| f64::from(dot(&query, v.iter().map(|b| *b as i8))) / scale)
+                .map(|v| f64::from(dot(&query, v.iter().map(|b| *b as i8))) / (scale * size))
                 .collect()
         };
         let texts = near(self.text_data, self.text_scale);
@@ -112,7 +122,8 @@ impl LocalIndex {
                     }
                 }
                 let used = own.len().min(NEAR_WORDS);
-                (text + best[..used].iter().sum::<f64>() / used as f64, *emoji)
+                let words = best[..used].iter().sum::<f64>() / used as f64;
+                (text + words + PHRASE_WEIGHT * points[*emoji], *emoji)
             })
             .collect();
         ranked(scored, self.themes.find(&query))
@@ -126,6 +137,7 @@ pub struct Source {
     pub texts: Vec<[String; 3]>,
     pub words: Vec<String>,
     pub words_of: Vec<Vec<usize>>,
+    pub phrases: Vec<String>,
     pub themes: Vec<String>,
 }
 
@@ -174,6 +186,7 @@ impl Source {
             texts: Vec::new(),
             words: Vec::new(),
             words_of: Vec::new(),
+            phrases: catalog.phrases.iter().map(|p| p.word.clone()).collect(),
             themes: Themes::names(),
         };
         let mut numbers: HashMap<&str, usize> = HashMap::new();
@@ -213,6 +226,7 @@ impl Source {
             .iter()
             .chain(texts)
             .chain(&self.words)
+            .chain(&self.phrases)
             .chain(&self.themes);
         let mut hash = 0xcbf2_9ce4_8422_2325_u64;
         for b in all.flat_map(|s| s.bytes().chain([0])) {

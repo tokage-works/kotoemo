@@ -11,6 +11,7 @@
     "data:emoji": "node scripts/data/build-emoji.mjs",
     "data:describe": "node --env-file=.env scripts/data/describe.mjs",
     "data:colors": "node --env-file=.env scripts/data/colors.mjs",
+    "data:phrases": "node --env-file=.env scripts/data/phrases.mjs",
     "data:embed": "node --env-file=.env scripts/data/embed.mjs",
     "data:vocab": "node scripts/data/vocab.mjs",
     "data:embed:local": "npm run -s model && node scripts/with-target.mjs cargo run --quiet --release --manifest-path src-tauri/Cargo.toml -p kotoemo-core --example embed_local",

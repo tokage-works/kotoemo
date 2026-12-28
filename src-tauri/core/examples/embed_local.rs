@@ -61,8 +61,10 @@ fn main() {
         .collect();
     let (text_scale, mut bytes) = shrink(&texts);
     let (word_scale, words) = shrink(&strs(&source.words));
+    let (_, phrases) = shrink(&strs(&source.phrases));
     let (_, themes) = shrink(&strs(&source.themes));
     bytes.extend(words);
+    bytes.extend(phrases);
     bytes.extend(themes);
     let meta = Meta {
         model: FILE.into(),
@@ -79,9 +81,10 @@ fn main() {
     )
     .unwrap();
     println!(
-        "絵文字 {} 個、言葉 {} 個、{:.1} MB",
+        "絵文字 {} 個、言葉 {} 個、辞書の言葉 {} 個、{:.1} MB",
         meta.chars.len(),
         source.words.len(),
+        source.phrases.len(),
         bytes.len() as f64 / 1e6
     );
 }

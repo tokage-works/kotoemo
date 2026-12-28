@@ -19,7 +19,7 @@
 
 - 実装の前に docs/spec.md を読む。仕様と食い違う変更をするときは、仕様書も同じ変更で直す
 - 未決事項を決めたら仕様書に書き足し、「未決事項」から消す
-- 検索の並び・説明文・データを変えたら `npm run data:eval` と `npm run data:eval -- --local` で前後を比べる。説明文を直したら `npm run data:embed` と `npm run data:embed:local` の両方を動かす。38 個の検索語はこの評価で調整に使っているので、個々の検索語に合わせた作り込みはしない
+- 検索の並び・説明文・データを変えたら `npm run data:eval` と `npm run data:eval -- --local` で前後を比べる。説明文を直すか、言葉の辞書（`data/phrases.json`）に言葉を足したら `npm run data:embed` と `npm run data:embed:local` の両方を動かす。個々の検索語に合わせた作り込みはしない。「（確認用）」の検索語は調整に使わない（docs/spec.md 6.5）
 - 見た目は DESIGN.md の値だけを使う
 
 ## 作り

@@ -4,6 +4,7 @@ pub mod catalog;
 pub mod gemini;
 pub mod local;
 pub mod local_index;
+pub mod phrases;
 pub mod store;
 pub mod tokenizer;
 pub mod vectors;
