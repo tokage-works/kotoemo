@@ -40,7 +40,7 @@
 1. 版を `package.json`、`package-lock.json`、`src-tauri/Cargo.toml` の `[workspace.package]` の 3 つで上げる。`Cargo.lock` は `npm run check` で変わる
 2. [CHANGELOG.md](../CHANGELOG.md) に `## <版>` の節を書く。Releases の説明にもなる
 3. 依存を変えていたら `npm run notices` を動かす
-4. main に push し、CI が通るのを待つ
-5. `v<版>` のタグを push する。[release.yml](../.github/workflows/release.yml) が配布物を作り、GitHub の Releases に公開する
+4. main に push し、CI が通るのを待つ。[ci.yml](../.github/workflows/ci.yml) は、検査と並べて配布用の exe も作る
+5. `v<版>` のタグを push する。[release.yml](../.github/workflows/release.yml) が、CI で作った exe から配布物を作り、GitHub の Releases に公開する
 
 タグと版、`Cargo.toml` の `repository` とリポジトリ、`velopack` と `vpk` の版のどれかが食い違うと、リリースは止まる。
