@@ -572,11 +572,8 @@ function decide(s: State, e: Event): Step {
     }
     case "searchFailed":
       if (e.request !== s.request || s.base !== "searching") return [s, none];
-      // 本体に頼めなかったとき。キーが無ければ、相手は Gemini ではなく PC 内のモデル
-      return [
-        settle(s, { ...s, base: "partial", words: s.words ?? [], failure: s.keySource === "none" ? "model" : "server" }),
-        none,
-      ];
+      // 本体に頼めなかったとき。Gemini を使っていなければ、相手は PC 内のモデル
+      return [settle(s, { ...s, base: "partial", words: s.words ?? [], failure: usesGemini(s) ? "server" : "model" }), none];
 
     case "columns":
       return [{ ...s, columns: Math.max(1, e.columns) }, none];
@@ -686,7 +683,9 @@ function decide(s: State, e: Event): Step {
         [...rememberQuery(s), ...(s.resting ? [show] : none)],
       ];
     case "settingChanged": {
-      const [next, effects] = save({ ...s, capturing: false }, e.patch);
+      // 検索の相手を変えたら、キーの知らせ（「これからは Gemini で…」など）は古くなる
+      const keyMessage = e.patch.useGemini === undefined ? s.keyMessage : null;
+      const [next, effects] = save({ ...s, capturing: false, keyMessage }, e.patch);
       return [next, s.capturing && !effects.length ? [{ type: "pauseShortcut", paused: false }] : effects];
     }
     case "settingsSaved": {
@@ -797,6 +796,9 @@ const HIDDEN_EVENTS = new Set<Event["type"]>([
   "keyResult",
   "cleared",
 ]);
+
+/** Gemini で探しているか。違えば PC 内のモデル */
+export const usesGemini = (s: State) => s.keySource !== "none" && s.settings.useGemini;
 
 const withKeyBusy = (s: State, text: string): State => ({
   ...s,

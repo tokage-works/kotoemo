@@ -81,12 +81,13 @@ pub fn watch(app: AppHandle, shown: Receiver<bool>) {
             } else {
                 shown.recv().map_err(|_| RecvTimeoutError::Disconnected)
             };
-            let model = &app.state::<App>().local.model;
+            let state = app.state::<App>();
+            let model = &state.local.model;
             match next {
                 Ok(true) => {
                     hidden = false;
                     // Gemini で探す人には、失敗して切り替えるまで要らない
-                    if !commands::uses_gemini() {
+                    if !commands::uses_gemini(&state) {
                         // 読めなければ、検索したときにもう一度試して知らせる
                         let _ = load(&mut lock(model));
                     }

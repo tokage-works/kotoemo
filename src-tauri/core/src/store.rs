@@ -37,6 +37,8 @@ pub struct Settings {
     pub insert: bool,
     /// 新しい版があるか、GitHub に確かめに行く
     pub check_updates: bool,
+    /// API キーがあるとき、Gemini で探すか。切ると、キーがあっても PC の中だけで探す
+    pub use_gemini: bool,
     pub tone: Tone,
     pub emoji_size: u32,
     pub width: u32,
@@ -55,6 +57,7 @@ impl Default for Settings {
             always_on_top: true,
             insert: false,
             check_updates: true,
+            use_gemini: true,
             tone: Tone::None,
             emoji_size: 24,
             width: 360,
@@ -491,5 +494,6 @@ mod tests {
         assert!(s.settings().always_on_top);
         assert!(!s.settings().insert);
         assert!(s.settings().check_updates);
+        assert!(s.settings().use_gemini);
     }
 }

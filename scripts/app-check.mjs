@@ -328,6 +328,33 @@ try {
       await text(),
     );
   });
+  // 「PC の中だけ」では、キーがあっても Gemini に頼まない。このキーを使おうとすれば、理由の表示かログに残る
+  const choose = (useGemini) =>
+    writeFileSync(join(profile, "data", "settings.json"), JSON.stringify({ ...stored("settings.json"), useGemini }));
+  const refused = () =>
+    readdirSync(join(profile, "logs"))
+      .map((f) => readFileSync(join(profile, "logs", f), "utf8"))
+      .join("")
+      .split("search_meaning failed").length;
+  const refusedBefore = refused();
+  choose(false);
+  await searched({ geminiKey: "bad key" }, "local-only", async (x, text) => {
+    x.check(
+      "PC の中だけ：キーがあっても、PC 内の検索がすぐ出る",
+      (await x.until(many, 500)) && !(await text()).includes("切り替え"),
+      await text(),
+    );
+  });
+  await searched({ geminiKey: "bad key", modelDir: join(profile, "nothing") }, "local-only-nomodel", async (x, text) => {
+    x.check(
+      "PC の中だけ：モデルが無くても、Gemini には頼まない",
+      (await x.until("document.querySelector('.status-bar').dataset.kind === 'error'", 3000)) &&
+        (await text()).includes("PC 内の検索が使えない") &&
+        refused() === refusedBefore,
+      await text(),
+    );
+  });
+  choose(true);
   if (realKey)
     await searched({ geminiKey: realKey }, "gemini", async (x, text) => {
       const at = performance.now();

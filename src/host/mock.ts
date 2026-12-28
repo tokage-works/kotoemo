@@ -17,6 +17,7 @@ let settings: Settings = {
   alwaysOnTop: true,
   insert: false,
   checkUpdates: true,
+  useGemini: true,
   tone: "none",
   emojiSize: 24,
   width: 360,
@@ -61,9 +62,10 @@ export const mockHost: Host = {
   },
   async search(query) {
     const words = emojis.flatMap((e, i) => (e.ja === query || e.kwJa.includes(query) ? [i] : []));
-    // キーが無ければ PC 内の結果がすぐ返る。キーがあれば、調べたことのある言葉だけがすぐ返る
-    const local = keySource === "none" && demo !== "nomodel";
-    return { words, meaning: local || seen.has(query) ? meaning(query) : null };
+    // PC 内の結果はすぐ返る。Gemini なら、調べたことのある言葉だけがすぐ返る
+    const gemini = keySource !== "none" && settings.useGemini;
+    const ready = gemini ? seen.has(query) : demo !== "nomodel";
+    return { words, meaning: ready ? meaning(query) : null };
   },
   async searchMeaning(query) {
     calls.push(`meaning ${query}`);

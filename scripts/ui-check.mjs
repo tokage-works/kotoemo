@@ -420,6 +420,7 @@ try {
   await key("Escape");
   const keyState = () => run("document.querySelector('.panel[aria-label=設定]').textContent");
   check("設定：キーが無ければ、PC の中で検索していると書く", (await keyState()).includes("PC の中で検索しています"));
+  check("設定：キーが無ければ、検索の相手は選べない", !(await run("document.querySelector('.choices').checkVisibility()")));
   // キーの欄は、開いた直後は窓の下に隠れている
   await run("document.querySelector('.panel form').scrollIntoView({ block: 'center' })");
   await click(".panel input[type=password]");
@@ -434,6 +435,36 @@ try {
   );
   check(
     "設定：キーを保存すると、Gemini で検索していると書く",
+    await until("document.querySelector('.panel[aria-label=設定]').textContent.includes('Gemini で検索しています')"),
+    await keyState(),
+  );
+  await run("document.querySelector('.choices').scrollIntoView({ block: 'center' })");
+  await page.shot(`${OUT}/settings-engine.png`);
+  await click(".choices label:nth-child(2) input");
+  check(
+    "検索の相手：PC の中だけを選ぶと、外に送らないと書く",
+    (await until("document.querySelector('.panel[aria-label=設定]').textContent.includes('PC の中で検索しています')")) &&
+      (await run("document.querySelector('.choices label:nth-child(2) input').checked")),
+    await keyState(),
+  );
+  check("検索の相手：選ぶ所を出しても、はみ出さない", (await overflow()).length === 0, await overflow());
+  await key("Escape");
+  const asked = async () => (await calls()).filter((c) => c.startsWith("meaning ")).length;
+  // 設定の保存を待つ。本体は、送る直前にも設定を見直す
+  await new Promise((r) => setTimeout(r, 100));
+  const askedBefore = await asked();
+  await type("うれしい");
+  await new Promise((r) => setTimeout(r, 600));
+  check(
+    "検索の相手：PC の中だけなら、キーがあっても Gemini に聞かずに結果が出る",
+    (await run(`document.querySelectorAll('${GRID} .cell').length`)) > 0 && (await asked()) === askedBefore,
+    await calls(),
+  );
+  await click(".search-bar > .icon-button");
+  await run("document.querySelector('.choices').scrollIntoView({ block: 'center' })");
+  await click(".choices label:nth-child(1) input");
+  check(
+    "検索の相手：Gemini に戻せる",
     await until("document.querySelector('.panel[aria-label=設定]').textContent.includes('Gemini で検索しています')"),
     await keyState(),
   );

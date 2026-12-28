@@ -16,6 +16,7 @@ import {
   shownHistory,
   showsResults,
   step,
+  usesGemini,
   VARIANT_COLUMNS,
 } from "./machine";
 import { findUnsupported, type Probes } from "./support";
@@ -66,6 +67,7 @@ export class Presenter {
         onAlwaysOnTop: (alwaysOnTop) => this.send({ type: "settingChanged", patch: { alwaysOnTop } }),
         onInsert: (insert) => this.send({ type: "settingChanged", patch: { insert } }),
         onCheckUpdates: (checkUpdates) => this.send({ type: "settingChanged", patch: { checkUpdates } }),
+        onUseGemini: (useGemini) => this.send({ type: "settingChanged", patch: { useGemini } }),
         onUpdate: () => this.send({ type: "updatePressed" }),
         onLink: (link) => this.send({ type: "linkPressed", link }),
         onTone: (id) => this.send({ type: "settingChanged", patch: { tone: id as Tone } }),
@@ -378,11 +380,13 @@ export class Presenter {
           ...TONE_NAMES[id],
           checked: s.settings.tone === id,
         })),
-        keyText: {
-          none: "PC の中で検索しています。検索した言葉は外に送りません",
-          saved: "Gemini で検索しています。検索した言葉は Google に送られます",
-          env: "環境変数 GEMINI_API_KEY のキーを使い、Gemini で検索しています（開発版だけ）",
-        }[s.keySource],
+        keyText: !usesGemini(s)
+          ? "PC の中で検索しています。検索した言葉は外に送りません"
+          : s.keySource === "env"
+            ? "環境変数 GEMINI_API_KEY のキーを使い、Gemini で検索しています（開発版だけ）"
+            : "Gemini で検索しています。検索した言葉は Google に送られます",
+        canChooseEngine: s.keySource !== "none",
+        useGemini: s.settings.useGemini,
         keyBusy: s.busy.key,
         canRemoveKey: s.keySource === "saved",
         canTestKey: s.keySource !== "none",

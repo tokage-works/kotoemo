@@ -20,6 +20,7 @@ const settings: Settings = {
   alwaysOnTop: true,
   insert: false,
   checkUpdates: true,
+  useGemini: true,
   tone: "none",
   emojiSize: 40,
   width: 560,
@@ -195,6 +196,16 @@ describe("検索", () => {
       reply: { ok: false, reason: "model" },
     }).s;
     expect([r.base, r.failure, sections(r)[0]?.items.length]).toEqual(["partial", "model", 1]);
+  });
+
+  it("本体に頼めなかった理由は、選んでいる検索の相手に合わせる", () => {
+    const failure = (over: Partial<Init>) => {
+      const s = typed(opened(over), "a");
+      return run(s, { type: "searchFailed", request: s.request }).s.failure;
+    };
+    expect(failure({})).toBe("server");
+    expect(failure({ keySource: "none" })).toBe("model");
+    expect(failure({ settings: { ...settings, useGemini: false } })).toBe("model");
   });
 
   it("先に出したものは、後から届いた結果で動かない", () => {
@@ -544,6 +555,18 @@ describe("設定", () => {
       settings,
     }).s;
     expect([back.settings.tone, back.settingsMessage?.text]).toEqual(["none", "だめ"]);
+  });
+
+  it("検索の相手を変えると保存し、前のキーの知らせを消す", () => {
+    const s = run(
+      opened(),
+      { type: "settingsToggled" },
+      { type: "keyResult", keySource: "saved", ok: true, message: "これからは Gemini で検索します" },
+    ).s;
+    expect(run(s, { type: "settingChanged", patch: { tone: "dark" } }).s.keyMessage).toEqual(s.keyMessage);
+    const r = run(s, { type: "settingChanged", patch: { useGemini: false } });
+    expect(r.s.keyMessage).toBeNull();
+    expect(r.effects).toMatchObject([{ type: "saveSettings", settings: { useGemini: false } }]);
   });
 
   it("キーを待っている間は今のショートカットを止め、やめたら戻す", () => {

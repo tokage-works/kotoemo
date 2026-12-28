@@ -383,13 +383,15 @@ input[type="password"] {
   border-color: var(--accent);
 }
 
-.tones {
+.tones,
+.choices {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
 }
 
-.tones label {
+.tones label,
+.choices label {
   display: flex;
   gap: 4px;
   align-items: center;

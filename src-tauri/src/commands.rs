@@ -30,9 +30,17 @@ fn api_key() -> (String, KeySource) {
     }
 }
 
-/// キーがあれば Gemini で、無ければ PC 内のモデルで探す
-pub fn uses_gemini() -> bool {
-    api_key().1 != KeySource::None
+/// 検索に使う Gemini のキー。キーが無いか、設定で PC の中だけを選んでいれば None で、PC 内のモデルで探す
+fn search_key(state: &App) -> Option<String> {
+    if !state.applied().use_gemini {
+        return None;
+    }
+    let (key, source) = api_key();
+    (source != KeySource::None).then_some(key)
+}
+
+pub fn uses_gemini(state: &App) -> bool {
+    search_key(state).is_some()
 }
 
 #[derive(Serialize)]
@@ -134,10 +142,16 @@ pub fn search(state: State<'_, App>, query: String) -> SearchReply {
             meaning: Some(Vec::new()),
         };
     }
-    let cached = state.store().vector(&query);
+    // PC の中だけを選んでいるときは、前に Gemini で調べた言葉も、PC 内のモデルで探し直す
+    let use_gemini = state.applied().use_gemini;
+    let cached = if use_gemini {
+        state.store().vector(&query)
+    } else {
+        None
+    };
     let meaning = match cached {
         Some(v) => Some(state.vectors.search(&v)),
-        None if uses_gemini() => None,
+        None if uses_gemini(&state) => None,
         None => state.local.search(&query),
     };
     SearchReply {
@@ -185,7 +199,9 @@ pub async fn search_meaning(app: AppHandle, query: String) -> MeaningReply {
 }
 
 fn meaning_of(state: &App, query: &str) -> MeaningReply {
-    match embed(state, &api_key().0, query) {
+    // PC 内のモデルを読めなかったときも、ここに来る。Gemini で探さない設定なら、送らずに失敗として扱う
+    let sent = search_key(state).map_or(Err(Failure::NoKey), |key| embed(state, &key, query));
+    match sent {
         Ok(v) => {
             if state.store().add_vector(query, &v).is_err() {
                 log::event("save vector failed");
@@ -392,6 +408,9 @@ fn test_and_save(state: &App, key: &str) -> KeyReply {
         return key_reply(false, "キーを保存できませんでした");
     }
     match tested {
+        Ok(_) if !uses_gemini(state) => {
+            key_reply(true, "キーを保存しました。検索は「PC の中だけ」のままです")
+        }
         Ok(_) => key_reply(true, "キーを保存しました。これからは Gemini で検索します"),
         Err(e) => {
             log::failure("test key", e);
