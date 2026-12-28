@@ -132,7 +132,7 @@ export class SettingsPanel {
         el(
           "p",
           { class: "note" },
-          "使っているアプリに Ctrl+V を送ります。入れた後は、カーソルがそのアプリに戻ります。続けて検索するときは、ショートカットを押してから打ちます。",
+          "入れた後、カーソルは使っているアプリに戻ります。続けて検索するときは、ショートカットを押してから打ちます。",
         ),
         el("h2", {}, "いつもの肌の色"),
         this.tones,
@@ -143,7 +143,6 @@ export class SettingsPanel {
         form,
         el("div", { class: "row" }, this.keyTest, this.keyRemove, link),
         this.keyMessage,
-        el("p", { class: "note" }, "キーは Windows の資格情報マネージャーに保存します。"),
         el("h2", {}, "記録"),
         el("div", { class: "row" }, clearRecent, clearHistory),
         this.recordMessage,
@@ -152,7 +151,6 @@ export class SettingsPanel {
         this.updateRow,
         this.updateMessage,
         el("label", { class: "check" }, this.checkUpdates, "新しい版を自動で確かめる"),
-        el("p", { class: "note" }, "起動した後と 6 時間ごとに、GitHub へ確かめに行きます。検索した言葉は送りません。"),
         el(
           "div",
           { class: "credits" },

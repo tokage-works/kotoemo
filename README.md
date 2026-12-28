@@ -41,7 +41,7 @@ Windows 11（x64）で動く。[Releases](https://github.com/tokage-works/kotoem
 
 ### Gemini で探す
 
-設定に自分の [Gemini API のキー](https://aistudio.google.com/apikey) を入れると、意味検索に Gemini を使える。付属のモデルより、関連の強いものが上に並ぶ。どちらを使うかは、設定の「意味検索」でいつでも変えられる。キーを作れるのは 18 歳以上（[利用規約](https://ai.google.dev/gemini-api/terms)）。
+設定に自分の [Gemini API のキー](https://aistudio.google.com/apikey) を入れると、意味検索に Gemini を使える。付属のモデルより、関連の強いものが上に並ぶ。どちらを使うかは設定で選べる。キーを作れるのは 18 歳以上（[利用規約](https://ai.google.dev/gemini-api/terms)）。
 
 通信できないときや、利用上限に達したときは、付属のモデルに切り替わる。
 
@@ -55,9 +55,9 @@ Windows 11（x64）で動く。[Releases](https://github.com/tokage-works/kotoem
 
 ## 通信と保存
 
-通信するのは次の 2 つだけ。
+利用状況の収集はしていない。通信するのは次の 2 つだけ。
 
-- **Gemini での検索：** Gemini を選んでいるとき、検索欄に入れた言葉を Google に送って探す
+- **Gemini での検索：** Gemini を選んでいるとき、検索欄に入れた言葉を Google に送る
 - **更新の確認：** 起動の 10 秒後と、その後 6 時間ごとに GitHub を見る。設定の「新しい版を自動で確かめる」で止められる
 
 | 保存するもの                 | 場所                                                       |
@@ -65,8 +65,6 @@ Windows 11（x64）で動く。[Releases](https://github.com/tokage-works/kotoem
 | API キー                     | Windows の資格情報マネージャー                             |
 | 設定、最近使った絵文字、履歴 | `%APPDATA%\io.github.tokage-works.kotoemo`                 |
 | ログ                         | `%LOCALAPPDATA%\io.github.tokage-works.kotoemo\logs`       |
-
-検索した言葉と API キーはログに書かない。
 
 消すときは、Windows の「設定」→「アプリ」から。上の表のものは残るので、要らなければ手で消す。
 

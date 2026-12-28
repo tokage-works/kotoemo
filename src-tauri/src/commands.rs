@@ -18,8 +18,8 @@ pub enum KeySource {
     Env,
 }
 
-/// 設定で入れたキー。開発版だけは、無ければ環境変数も見る。配布版で見ると、別の用途でこの変数を置いている人の
-/// 検索した言葉を、知らないうちに Google に送ってしまう
+/// 設定で入れたキー。開発版だけは、無ければ環境変数も見る。配布版で見ると、別の用途で置いてあるキーを
+/// 勝手に使ってしまう
 fn api_key() -> (String, KeySource) {
     if let Some(key) = credentials::read() {
         return (key, KeySource::Saved);
