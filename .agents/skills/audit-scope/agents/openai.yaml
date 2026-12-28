@@ -1,0 +1,3 @@
+interface:
+  display_name: "無断変更の監査"
+  short_description: "Git 履歴と作業中の差分から、指示外の削除や過剰な制約を洗い出す"
