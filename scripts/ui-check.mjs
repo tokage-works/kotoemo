@@ -418,8 +418,12 @@ try {
     await until("document.querySelector('.panel .message[data-kind=error]')?.textContent.includes('使えません')"),
   );
   await key("Escape");
+  const chosen = () => run("document.querySelector('.choices input:checked')?.parentElement.textContent");
   const keyState = () => run("document.querySelector('.panel[aria-label=設定]').textContent");
-  check("設定：キーが無ければ、PC の中で検索していると書く", (await keyState()).includes("PC の中で検索しています"));
+  check(
+    "設定：キーが無ければ、付属のモデルで検索していると書く",
+    (await keyState()).includes("付属のモデル（ruri）で検索しています"),
+  );
   check("設定：キーが無ければ、検索の相手は選べない", !(await run("document.querySelector('.choices').checkVisibility()")));
   // キーの欄は、開いた直後は窓の下に隠れている
   await run("document.querySelector('.panel form').scrollIntoView({ block: 'center' })");
@@ -434,19 +438,14 @@ try {
     await calls(),
   );
   check(
-    "設定：キーを保存すると、Gemini で検索していると書く",
-    await until("document.querySelector('.panel[aria-label=設定]').textContent.includes('Gemini で検索しています')"),
-    await keyState(),
+    "設定：キーを保存すると、検索の相手を選べて、Gemini が選ばれている",
+    (await until("document.querySelector('.choices').checkVisibility()")) && (await chosen()) === "Gemini",
+    await chosen(),
   );
   await run("document.querySelector('.choices').scrollIntoView({ block: 'center' })");
   await page.shot(`${OUT}/settings-engine.png`);
-  await click(".choices label:nth-child(2) input");
-  check(
-    "検索の相手：PC の中だけを選ぶと、外に送らないと書く",
-    (await until("document.querySelector('.panel[aria-label=設定]').textContent.includes('PC の中で検索しています')")) &&
-      (await run("document.querySelector('.choices label:nth-child(2) input').checked")),
-    await keyState(),
-  );
+  await click(".choices label:nth-child(1) input");
+  check("検索の相手：付属のモデルを選べる", (await chosen()) === "付属のモデル（ruri）", await chosen());
   check("検索の相手：選ぶ所を出しても、はみ出さない", (await overflow()).length === 0, await overflow());
   await key("Escape");
   const asked = async () => (await calls()).filter((c) => c.startsWith("meaning ")).length;
@@ -456,18 +455,14 @@ try {
   await type("うれしい");
   await new Promise((r) => setTimeout(r, 600));
   check(
-    "検索の相手：PC の中だけなら、キーがあっても Gemini に聞かずに結果が出る",
+    "検索の相手：付属のモデルなら、Gemini に聞かずに結果が出る",
     (await run(`document.querySelectorAll('${GRID} .cell').length`)) > 0 && (await asked()) === askedBefore,
     await calls(),
   );
   await click(".search-bar > .icon-button");
   await run("document.querySelector('.choices').scrollIntoView({ block: 'center' })");
-  await click(".choices label:nth-child(1) input");
-  check(
-    "検索の相手：Gemini に戻せる",
-    await until("document.querySelector('.panel[aria-label=設定]').textContent.includes('Gemini で検索しています')"),
-    await keyState(),
-  );
+  await click(".choices label:nth-child(2) input");
+  check("検索の相手：Gemini に戻せる", (await chosen()) === "Gemini", await chosen());
   await run("document.querySelector('.version').scrollIntoView()");
   await run(
     "[...document.querySelectorAll('.panel button')].find((b) => b.textContent === '検索履歴を消す').scrollIntoView({ block: 'center' })",
@@ -504,7 +499,7 @@ try {
   await type("クリスマス");
   check(
     "切り替えたとき：意味の近いものも出したまま、理由を知らせる",
-    (await until("document.querySelector('.status-bar').textContent.includes('PC 内の検索に切り替えました')")) &&
+    (await until("document.querySelector('.status-bar').textContent.includes('付属のモデルに切り替えました')")) &&
       (await run("document.querySelector('.status-bar').dataset.kind")) === "info" &&
       (await run(`document.querySelectorAll('${RESULTS} .cell').length`)) > 40,
     await status(),
@@ -523,7 +518,7 @@ try {
   check(
     "モデルが無いとき：言葉の一致は出たまま、理由を知らせる",
     (await until("document.querySelector('.status-bar').dataset.kind === 'error'")) &&
-      (await status()).includes("PC 内の検索が使えない") &&
+      (await status()).includes("付属のモデルが使えない") &&
       (await chars(1)).length === 1,
     await status(),
   );

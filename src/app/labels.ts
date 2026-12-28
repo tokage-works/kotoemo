@@ -29,15 +29,15 @@ export const FAILURES: Record<Failure, string> = {
   quota: "Gemini の利用上限に達したので、言葉が一致したものだけを出しています",
   offline: "Gemini に接続できないので、言葉が一致したものだけを出しています",
   server: "Gemini から結果が返らないので、言葉が一致したものだけを出しています",
-  model: "PC 内の検索が使えないので、言葉が一致したものだけを出しています",
+  model: "付属のモデルが使えないので、言葉が一致したものだけを出しています",
 };
 
-/** Gemini に失敗して、PC 内の検索に切り替えたときの理由 */
+/** Gemini に失敗して、付属のモデルに切り替えたときの理由 */
 export const SWITCHED: Record<Exclude<Failure, "model">, string> = {
-  badKey: "API キーが使えないので、PC 内の検索に切り替えました。設定で確かめてください",
-  quota: "Gemini の利用上限に達したので、PC 内の検索に切り替えました",
-  offline: "Gemini に接続できないので、PC 内の検索に切り替えました",
-  server: "Gemini から結果が返らないので、PC 内の検索に切り替えました",
+  badKey: "API キーが使えないので、付属のモデルに切り替えました。設定で確かめてください",
+  quota: "Gemini の利用上限に達したので、付属のモデルに切り替えました",
+  offline: "Gemini に接続できないので、付属のモデルに切り替えました",
+  server: "Gemini から結果が返らないので、付属のモデルに切り替えました",
 };
 
 /** `Control+Alt+KeyE` を `Ctrl+Alt+E` にする */

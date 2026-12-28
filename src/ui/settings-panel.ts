@@ -20,8 +20,9 @@ export interface SettingsPanelProps {
   updating: boolean;
   updateMessage: Message | null;
   tones: { id: string; name: string; sample: string; checked: boolean }[];
-  keyText: string;
-  /** キーがあり、Gemini と PC の中のどちらで探すかを選べるか */
+  /** 意味検索の欄の先頭に書くこと。選ぶ所を見れば分かるときは null */
+  keyText: string | null;
+  /** キーがあり、付属のモデルと Gemini のどちらで探すかを選べるか */
   canChooseEngine: boolean;
   useGemini: boolean;
   keyBusy: boolean;
@@ -80,13 +81,13 @@ export class SettingsPanel {
     "aria-label": "いつもの肌の色",
   });
   private readonly keyState = el("p", { class: "note" });
+  private readonly bundled = el("input", { type: "radio", name: "engine" });
   private readonly gemini = el("input", { type: "radio", name: "engine" });
-  private readonly localOnly = el("input", { type: "radio", name: "engine" });
   private readonly engines = el(
     "div",
     { class: "choices", role: "radiogroup", "aria-label": "意味検索に使うもの", hidden: true },
+    el("label", {}, this.bundled, "付属のモデル（ruri）"),
     el("label", {}, this.gemini, "Gemini"),
-    el("label", {}, this.localOnly, "PC の中だけ"),
   );
   private readonly keyInput = el("input", {
     type: "password",
@@ -138,15 +139,11 @@ export class SettingsPanel {
         el("h2", {}, "意味検索"),
         this.keyState,
         this.engines,
-        el("p", { class: "note" }, "Gemini の API キーを入れると、関連の強いものがより上に並びます。"),
+        el("p", { class: "note" }, "Gemini は、API キーを入れると使えます。付属のモデルより、関連の強いものが上に並びます。"),
         form,
         el("div", { class: "row" }, this.keyTest, this.keyRemove, link),
         this.keyMessage,
-        el(
-          "p",
-          { class: "note" },
-          "Gemini を選んでいる間は、検索欄に入れた言葉が Google に送られます。キーは Windows の資格情報マネージャーに保存します。",
-        ),
+        el("p", { class: "note" }, "キーは Windows の資格情報マネージャーに保存します。"),
         el("h2", {}, "記録"),
         el("div", { class: "row" }, clearRecent, clearHistory),
         this.recordMessage,
@@ -177,7 +174,7 @@ export class SettingsPanel {
     this.insert.addEventListener("change", () => on.onInsert(this.insert.checked));
     this.checkUpdates.addEventListener("change", () => on.onCheckUpdates(this.checkUpdates.checked));
     this.gemini.addEventListener("change", () => on.onUseGemini(true));
-    this.localOnly.addEventListener("change", () => on.onUseGemini(false));
+    this.bundled.addEventListener("change", () => on.onUseGemini(false));
     this.updateNow.addEventListener("click", () => on.onUpdate());
     this.tones.addEventListener("change", (e) => on.onTone((e.target as HTMLInputElement).value));
     form.addEventListener("submit", (e) => {
@@ -222,13 +219,14 @@ export class SettingsPanel {
         ),
       );
     for (const [i, input] of [...this.tones.querySelectorAll("input")].entries()) input.checked = p.tones[i]?.checked ?? false;
-    setText(this.keyState, p.keyText);
+    this.keyState.hidden = p.keyText === null;
+    setText(this.keyState, p.keyText ?? "");
     this.engines.hidden = !p.canChooseEngine;
     this.gemini.checked = p.useGemini;
-    this.localOnly.checked = !p.useGemini;
+    this.bundled.checked = !p.useGemini;
     // キーを確かめた後の知らせは、選んでいる方で変わる
     this.gemini.disabled = p.keyBusy;
-    this.localOnly.disabled = p.keyBusy;
+    this.bundled.disabled = p.keyBusy;
     this.keySave.disabled = p.keyBusy;
     this.keyTest.disabled = p.keyBusy || !p.canTestKey;
     this.keyRemove.hidden = !p.canRemoveKey;

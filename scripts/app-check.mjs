@@ -314,7 +314,7 @@ try {
   // 空白の入ったキーは、送る前に使えないと分かる
   await searched({ geminiKey: "bad key" }, "switched", async (x, text) => {
     x.check(
-      "切り替え：Gemini が使えなければ、PC 内の検索で続け、理由を出す",
+      "切り替え：Gemini が使えなければ、付属のモデルで続け、理由を出す",
       (await x.until(many, 3000)) && (await text()).includes("切り替えました"),
       await text(),
     );
@@ -323,12 +323,12 @@ try {
     x.check(
       "モデル無し：言葉の一致だけを出し、理由を出す",
       (await x.until("document.querySelector('.status-bar').dataset.kind === 'error'", 3000)) &&
-        (await text()).includes("PC 内の検索が使えない") &&
+        (await text()).includes("付属のモデルが使えない") &&
         (await x.until(`document.querySelector('${RESULTS} .cell')`)),
       await text(),
     );
   });
-  // 「PC の中だけ」では、キーがあっても Gemini に頼まない。このキーを使おうとすれば、理由の表示かログに残る
+  // 付属のモデルを選んでいれば、キーがあっても Gemini に頼まない。このキーを使おうとすれば、理由の表示かログに残る
   const choose = (useGemini) =>
     writeFileSync(join(profile, "data", "settings.json"), JSON.stringify({ ...stored("settings.json"), useGemini }));
   const refused = () =>
@@ -340,16 +340,16 @@ try {
   choose(false);
   await searched({ geminiKey: "bad key" }, "local-only", async (x, text) => {
     x.check(
-      "PC の中だけ：キーがあっても、PC 内の検索がすぐ出る",
+      "付属のモデル：キーがあっても、選べばこちらですぐ出る",
       (await x.until(many, 500)) && !(await text()).includes("切り替え"),
       await text(),
     );
   });
   await searched({ geminiKey: "bad key", modelDir: join(profile, "nothing") }, "local-only-nomodel", async (x, text) => {
     x.check(
-      "PC の中だけ：モデルが無くても、Gemini には頼まない",
+      "付属のモデル：読めなくても、Gemini には頼まない",
       (await x.until("document.querySelector('.status-bar').dataset.kind === 'error'", 3000)) &&
-        (await text()).includes("PC 内の検索が使えない") &&
+        (await text()).includes("付属のモデルが使えない") &&
         refused() === refusedBefore,
       await text(),
     );

@@ -30,7 +30,7 @@ fn api_key() -> (String, KeySource) {
     }
 }
 
-/// 検索に使う Gemini のキー。キーが無いか、設定で PC の中だけを選んでいれば None で、PC 内のモデルで探す
+/// 検索に使う Gemini のキー。キーが無いか、設定で付属のモデルを選んでいれば None で、PC 内のモデルで探す
 fn search_key(state: &App) -> Option<String> {
     if !state.applied().use_gemini {
         return None;
@@ -142,7 +142,7 @@ pub fn search(state: State<'_, App>, query: String) -> SearchReply {
             meaning: Some(Vec::new()),
         };
     }
-    // PC の中だけを選んでいるときは、前に Gemini で調べた言葉も、PC 内のモデルで探し直す
+    // 付属のモデルを選んでいるときは、前に Gemini で調べた言葉も、PC 内のモデルで探し直す
     let use_gemini = state.applied().use_gemini;
     let cached = if use_gemini {
         state.store().vector(&query)
@@ -409,7 +409,7 @@ fn test_and_save(state: &App, key: &str) -> KeyReply {
     }
     match tested {
         Ok(_) if !uses_gemini(state) => {
-            key_reply(true, "キーを保存しました。検索は「PC の中だけ」のままです")
+            key_reply(true, "キーを保存しました。Gemini を選ぶと、Gemini で検索します")
         }
         Ok(_) => key_reply(true, "キーを保存しました。これからは Gemini で検索します"),
         Err(e) => {

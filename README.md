@@ -15,7 +15,7 @@ Windows 11（x64）で動く。[Releases](https://github.com/tokage-works/kotoem
 
 コード署名をしていないので、「Windows によって PC が保護されました」と出ることがある。そのときは「詳細情報」→「実行」で進める。
 
-検索は PC の中だけで動く。GPU は使わない。
+意味検索のモデル（ruri）が付属していて、入れたらすぐ使える。GPU は要らない。
 
 ## 使い方
 
@@ -41,9 +41,9 @@ Windows 11（x64）で動く。[Releases](https://github.com/tokage-works/kotoem
 
 ### Gemini で探す
 
-設定に自分の [Gemini API のキー](https://aistudio.google.com/apikey) を入れると、関連の強いものがより上に並ぶ。検索した言葉は Google に送られる。キーを作れるのは 18 歳以上（[利用規約](https://ai.google.dev/gemini-api/terms)）。
+設定に自分の [Gemini API のキー](https://aistudio.google.com/apikey) を入れると、意味検索に Gemini を使える。付属のモデルより、関連の強いものが上に並ぶ。どちらを使うかは、設定の「意味検索」でいつでも変えられる。キーを作れるのは 18 歳以上（[利用規約](https://ai.google.dev/gemini-api/terms)）。
 
-通信できないときや、利用上限に達したときは、PC 内の検索に切り替わる。キーを残したまま PC 内だけで探したいときは、設定の「意味検索」で「PC の中だけ」を選ぶ。
+通信できないときや、利用上限に達したときは、付属のモデルに切り替わる。
 
 ## 設定
 
@@ -57,7 +57,7 @@ Windows 11（x64）で動く。[Releases](https://github.com/tokage-works/kotoem
 
 通信するのは次の 2 つだけ。
 
-- **Gemini での検索：** 検索欄に入れた言葉を Google に送る。API キーを入れていないときと、「PC の中だけ」を選んでいるときは送らない
+- **Gemini での検索：** Gemini を選んでいるとき、検索欄に入れた言葉を Google に送って探す
 - **更新の確認：** 起動の 10 秒後と、その後 6 時間ごとに GitHub を見る。設定の「新しい版を自動で確かめる」で止められる
 
 | 保存するもの                 | 場所                                                       |

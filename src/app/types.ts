@@ -25,7 +25,7 @@ export interface Settings {
   insert: boolean;
   /** 新しい版があるか、GitHub に確かめに行く */
   checkUpdates: boolean;
-  /** API キーがあるとき、Gemini で探すか。切ると、キーがあっても PC の中だけで探す */
+  /** API キーがあるとき、Gemini で探すか。切ると、付属のモデルで探す */
   useGemini: boolean;
   tone: Tone;
   emojiSize: number;

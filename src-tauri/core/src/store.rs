@@ -37,7 +37,7 @@ pub struct Settings {
     pub insert: bool,
     /// 新しい版があるか、GitHub に確かめに行く
     pub check_updates: bool,
-    /// API キーがあるとき、Gemini で探すか。切ると、キーがあっても PC の中だけで探す
+    /// API キーがあるとき、Gemini で探すか。切ると、付属のモデルで探す
     pub use_gemini: bool,
     pub tone: Tone,
     pub emoji_size: u32,

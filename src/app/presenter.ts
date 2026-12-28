@@ -16,7 +16,6 @@ import {
   shownHistory,
   showsResults,
   step,
-  usesGemini,
   VARIANT_COLUMNS,
 } from "./machine";
 import { findUnsupported, type Probes } from "./support";
@@ -380,11 +379,12 @@ export class Presenter {
           ...TONE_NAMES[id],
           checked: s.settings.tone === id,
         })),
-        keyText: !usesGemini(s)
-          ? "PC の中で検索しています。検索した言葉は外に送りません"
-          : s.keySource === "env"
-            ? "環境変数 GEMINI_API_KEY のキーを使い、Gemini で検索しています（開発版だけ）"
-            : "Gemini で検索しています。検索した言葉は Google に送られます",
+        keyText:
+          s.keySource === "none"
+            ? "付属のモデル（ruri）で検索しています。"
+            : s.keySource === "env"
+              ? "環境変数 GEMINI_API_KEY のキーを使っています（開発版だけ）。"
+              : null,
         canChooseEngine: s.keySource !== "none",
         useGemini: s.settings.useGemini,
         keyBusy: s.busy.key,
