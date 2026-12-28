@@ -19,7 +19,7 @@ Windows 11（x64）で動く。[Releases](https://github.com/tokage-works/kotoem
 
 コード署名をしていないので、「Windows によって PC が保護されました」と出ることがある。そのときは「詳細情報」→「実行」で進める。
 
-意味検索のモデル（ruri）が付属していて、入れたらすぐ使える。GPU は要らない。
+意味検索のモデル（ruri）が付属していて、入れたらすぐ使える。打つそばから結果が出る。GPU は要らない。
 
 ## 使い方
 
@@ -43,9 +43,9 @@ Windows 11（x64）で動く。[Releases](https://github.com/tokage-works/kotoem
 - カーソルが使っているアプリに戻った後も、Esc で窓を隠せる。その 1 回の Esc は、使っているアプリには届かない
 - Ctrl+V で貼り付けないアプリと、管理者として動いているアプリには入らない。絵文字はコピーされているので、手で貼る
 
-### Gemini で探す
+### Gemini も使う
 
-設定に自分の [Gemini API のキー](https://aistudio.google.com/apikey) を入れると、意味検索に Gemini を使える。付属のモデルより、関連の強いものが上に並ぶ。どちらを使うかは設定で選べる。キーを作れるのは 18 歳以上（[利用規約](https://ai.google.dev/gemini-api/terms)）。
+設定に自分の [Gemini API のキー](https://aistudio.google.com/apikey) を入れると、意味検索に Gemini も使える。返事を待つ時間が 1 秒足らずかかる代わりに、俗語や長い言い回しに付属のモデルより少し強い。どちらを使うかは設定で選べる。キーを作れるのは 18 歳以上（[利用規約](https://ai.google.dev/gemini-api/terms)）。
 
 通信できないときや、利用上限に達したときは、付属のモデルに切り替わる。
 

@@ -26,7 +26,7 @@
 
 - 画面の状態はすべて `src/app/machine.ts` の `step` が決める。`presenter.ts` が唯一のまとめ役で、`src/ui/` の部品は受け取った値の表示と操作の受け渡しだけをする
 - `src-tauri/core` は Tauri に依存しない検索・保存・PC 内のモデル・Gemini の処理。`src-tauri/src` は窓・常駐・コマンド
-- 意味検索は、API キーが無ければ PC 内のモデル（`core/src/local.rs`、`local_index.rs`）、あれば Gemini。モデルは Git に入れず、`npm run model` で取る
+- 意味検索の基本は PC 内のモデル（`core/src/local.rs`、`local_index.rs`）。API キーを入れた人は Gemini も使える（キーを入れたときの初期値は Gemini）。モデルは Git に入れず、`npm run model` で取る
 - 自動更新は `src-tauri/src/update.rs`。取得元は `src-tauri/Cargo.toml` の `repository`
 - 絵文字の番号は `data/emoji.json` の並び。画面と本体で共通なので、途中で抜かない
 

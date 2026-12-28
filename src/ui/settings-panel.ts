@@ -139,7 +139,11 @@ export class SettingsPanel {
         el("h2", {}, "意味検索"),
         this.keyState,
         this.engines,
-        el("p", { class: "note" }, "Gemini は、API キーを入れると使えます。付属のモデルより、関連の強いものが上に並びます。"),
+        el(
+          "p",
+          { class: "note" },
+          "Gemini は、API キーを入れると使えます。俗語や長い言い回しに、付属のモデルより少し強くなります。",
+        ),
         form,
         el("div", { class: "row" }, this.keyTest, this.keyRemove, link),
         this.keyMessage,
