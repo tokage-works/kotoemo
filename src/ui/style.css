@@ -235,6 +235,11 @@ button:disabled {
   line-height: 1;
 }
 
+/* 絵文字の画像。できたら src/ui/emoji-images.ts が文字と入れ替える */
+.cell i {
+  display: none;
+}
+
 .cell[aria-selected="true"] {
   border-color: var(--accent);
   background: var(--hover);

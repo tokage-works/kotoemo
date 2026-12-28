@@ -1,4 +1,5 @@
 import { el } from "./dom";
+import type { EmojiImages } from "./emoji-images";
 
 export interface Cell {
   char: string;
@@ -31,8 +32,10 @@ export interface GridEvents {
   onWidth(width: number): void;
 }
 
-/** 絵文字の大きさに対する、1 マスの大きさ */
-export const cellSize = (size: number) => Math.round(size * 1.4) + 4;
+const BORDER = 4;
+/** 絵文字の大きさに対する、枠を除いた 1 マスの大きさ */
+export const innerSize = (size: number) => Math.round(size * 1.4);
+export const cellSize = (size: number) => innerSize(size) + BORDER;
 const HEADING = 32;
 
 export class EmojiGrid {
@@ -46,6 +49,7 @@ export class EmojiGrid {
   constructor(
     label: string,
     private readonly prefix: string,
+    private readonly images: EmojiImages,
     on: GridEvents,
   ) {
     this.el = el("div", {
@@ -119,14 +123,16 @@ export class EmojiGrid {
       while (body.childElementCount > s.cells.length) body.lastElementChild?.remove();
       const before = [...body.children] as HTMLElement[];
       const added = s.cells.map((c, i) => {
-        const node = before[i] ?? el("div", { class: "cell", role: "option", "aria-selected": "false" });
+        const node = before[i] ?? el("div", { class: "cell", role: "option", "aria-selected": "false" }, el("i"), el("span"));
         const index = String(this.cells.length);
         if (node.dataset.index !== index) {
           node.dataset.index = index;
           node.id = `${this.prefix}-${index}`;
         }
         if (node.textContent !== c.char) {
-          node.textContent = c.char;
+          const [image, text] = node.children as unknown as [HTMLElement, HTMLElement];
+          text.textContent = c.char;
+          this.images.place(image, c.char);
           node.setAttribute("aria-label", c.name);
         }
         node.toggleAttribute("data-more", c.more);
@@ -147,6 +153,13 @@ export class EmojiGrid {
   scrollTo(id: string) {
     const section = [...this.el.querySelectorAll<HTMLElement>(".section")].find((s) => s.dataset.id === id);
     section?.scrollIntoView({ block: "start" });
+  }
+
+  /** いま見えている辺りの絵文字 */
+  middle(): string | null {
+    const r = this.el.getBoundingClientRect();
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return at && this.el.contains(at) ? (at.closest(".cell")?.textContent ?? null) : null;
   }
 
   /** 違いの一覧を出す場所を決めるための、絵文字の位置 */

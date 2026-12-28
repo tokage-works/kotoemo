@@ -241,6 +241,56 @@ try {
   );
   await key("Escape");
 
+  // ---- 絵文字の画像 ----
+  /** 見えているマスのうち、画像で出している数と、文字で出している数 */
+  const glyphs = () =>
+    run(`(() => {
+      const g = document.querySelector('${GRID}').getBoundingClientRect();
+      const seen = [...document.querySelectorAll('${GRID} .section:not([data-id=recent]) .cell')].filter((c) => {
+        const r = c.getBoundingClientRect();
+        return r.top >= g.top && r.bottom <= g.bottom;
+      });
+      const drawn = seen.filter((c) => c.querySelector('i').checkVisibility() && !c.querySelector('span').checkVisibility());
+      const text = seen.filter((c) => !c.querySelector('i').checkVisibility() && c.querySelector('span').checkVisibility());
+      return { seen: seen.length, drawn: drawn.length, text: text.length };
+    })()`);
+  const allDrawn = async (limit = 15_000) => {
+    const end = Date.now() + limit;
+    for (;;) {
+      const g = await glyphs();
+      if ((g.seen > 0 && g.drawn === g.seen) || Date.now() > end) return g;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  };
+  /** 画像と文字の見た目を比べる。色の差の平均（0〜255）。1 画素に満たない位置の違いで、1 くらいになる */
+  const difference = async () => {
+    const shot = async () => (await page.send("Page.captureScreenshot", { format: "png" })).data;
+    const image = await shot();
+    await run("document.adoptedStyleSheets[0].disabled = true");
+    const text = await shot();
+    await run("document.adoptedStyleSheets[0].disabled = false");
+    return run(`(async () => {
+      const pixels = async (b) => {
+        const i = await createImageBitmap(new Blob([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))]));
+        const g = new OffscreenCanvas(i.width, i.height).getContext('2d');
+        g.drawImage(i, 0, 0);
+        return g.getImageData(0, 0, i.width, i.height).data;
+      };
+      const [a, b] = [await pixels('${image}'), await pixels('${text}')];
+      return a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
+    })()`);
+  };
+  await run(`document.querySelector('${GRID}').scrollTop = 0`);
+  const drawn = await allDrawn();
+  check("画像：見えている絵文字が画像に替わる", drawn.seen > 0 && drawn.drawn === drawn.seen, drawn);
+  const changed = await difference();
+  check("画像：文字のときと見た目が変わらない", changed < 2, changed);
+  check(
+    "画像：文字も残っている",
+    (await chars(3)).every((c) => c.length > 0),
+    await chars(3),
+  );
+
   // ---- 大きさ ----
   const size = () => run(`document.querySelector('${GRID}').style.getPropertyValue('--emoji')`);
   await key("=", { ctrl: true });
@@ -263,6 +313,9 @@ try {
     await size(),
   );
   check("大きさ：最大でもはみ出さない", (await overflow()).length === 0, await overflow());
+  await run(`document.querySelector('${GRID} .section[data-id=Flags]').scrollIntoView()`);
+  const large = await glyphs();
+  check("画像：大きい絵文字は文字のまま出す", large.seen > 0 && large.text === large.seen, large);
   await page.shot(`${OUT}/zoom-max.png`);
   await key("0", { ctrl: true });
   check(
@@ -270,6 +323,9 @@ try {
     await until(`document.querySelector('${GRID}').style.getPropertyValue('--emoji') === '24px'`),
     await size(),
   );
+
+  const redrawn = await allDrawn();
+  check("画像：大きさを戻すと、画像に戻る", redrawn.seen > 0 && redrawn.drawn === redrawn.seen, redrawn);
 
   const zoomButton = (n) => `.status-bar button:nth-of-type(${n})`;
   await click(zoomButton(2));

@@ -106,6 +106,10 @@ try {
     stored("settings.json"),
   );
   console.log(`    一覧の数 ${await run(`document.querySelectorAll('${GRID} .cell').length`)}`);
+  check(
+    "一覧：絵文字が画像に替わる",
+    await until(`[...document.querySelectorAll('${GRID} .cell i')].slice(0, 20).every((e) => e.checkVisibility())`, 20_000),
+  );
   await page.shot(`${OUT}/list.png`);
 
   await type("クリスマス");

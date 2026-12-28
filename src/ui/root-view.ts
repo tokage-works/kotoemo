@@ -1,6 +1,7 @@
 // 部品を 1 つの根の下に並べる。部品から届いた操作は、そのまま上（Presenter）へ渡す。
 import { el, setText } from "./dom";
-import { EmojiGrid, type GridProps } from "./emoji-grid";
+import { EmojiGrid, type GridProps, innerSize } from "./emoji-grid";
+import { EmojiImages } from "./emoji-images";
 import { HistoryMenu, type HistoryMenuProps } from "./history-menu";
 import { SearchBar, type SearchBarProps } from "./search-bar";
 import { SectionBar, type SectionBarProps } from "./section-bar";
@@ -55,6 +56,8 @@ export class RootView {
   /** 一覧と検索結果を別に持つ。検索をやめたときに、約 1,700 個を作り直さずに戻せる */
   private readonly list: EmojiGrid;
   private readonly results: EmojiGrid;
+  private readonly images = new EmojiImages(() => this.list.middle());
+  private imagesKey = "";
   private readonly empty = el("p", { class: "empty" });
   private readonly history: HistoryMenu;
   private readonly variants: VariantsPopup;
@@ -66,8 +69,8 @@ export class RootView {
   constructor(on: RootEvents) {
     this.search = new SearchBar(on);
     this.sectionBar = new SectionBar({ onPick: on.onSection });
-    this.list = new EmojiGrid("絵文字の一覧", "emoji", on);
-    this.results = new EmojiGrid("検索結果", "result", on);
+    this.list = new EmojiGrid("絵文字の一覧", "emoji", this.images, on);
+    this.results = new EmojiGrid("検索結果", "result", this.images, on);
     this.history = new HistoryMenu({
       onPick: on.onHistoryPick,
       onRemove: on.onHistoryRemove,
@@ -151,6 +154,7 @@ export class RootView {
     this.sectionBar.render(p.sectionBar);
     setText(this.empty, p.empty);
     this.empty.hidden = !p.empty;
+    this.prepareImages(p);
     this.list.render({ ...p.grid, visible: !p.searching }, p.columns);
     this.results.render({ ...p.grid, visible: p.searching }, p.columns);
     this.history.render(p.history);
@@ -161,6 +165,14 @@ export class RootView {
     this.status.render(p.status);
     this.settings.render(p.settings);
     this.welcome.render(p.welcome);
+  }
+
+  /** 画像にするのは、一覧の絵文字。最近使った絵文字は使うたびに変わるので、一覧にあるものだけを画像で出す */
+  private prepareImages(p: RootProps) {
+    this.images.resize(p.grid.size, innerSize(p.grid.size));
+    if (p.searching || p.grid.contentKey === this.imagesKey) return;
+    this.imagesKey = p.grid.contentKey;
+    this.images.want(p.grid.sections.filter((s) => s.id !== "recent").flatMap((s) => s.cells.map((c) => c.char)));
   }
 
   private grid() {
