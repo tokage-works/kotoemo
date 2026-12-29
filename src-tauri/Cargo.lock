@@ -1985,7 +1985,7 @@ dependencies = [
 
 [[package]]
 name = "kotoemo"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "arboard",
  "kotoemo-core",
@@ -2003,7 +2003,7 @@ dependencies = [
 
 [[package]]
 name = "kotoemo-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64 0.22.1",
  "rten",
